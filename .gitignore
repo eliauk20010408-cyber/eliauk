@@ -1,0 +1,19 @@
+# 1. 密钥与环境变量（商用红线：绝对禁止提交到 Git！）
+.env
+.env.local
+.env.*.local
+
+# 2. 第三方依赖与构建产物（可随时重新生成，不要入库）
+node_modules/
+dist/
+
+# 3. 本地临时工具与运行时生成的音视频大文件
+tools/
+server/generated_videos/
+server/.video_tmp/
+public/*.mp4
+
+# 4. 系统与编辑器杂项文件
+.DS_Store
+Thumbs.db
+*.log

@@ -825,7 +825,7 @@ app.post('/api/design-video-plan', aiLimiter, enforceDailyBudget, async (req, re
 - 结合现实热点：${evShort}
 - 选定创意切入：${primaryAngle}
 
-请严格返回合法 JSON：
+请严格返回合法 JSON（重要：每个镜头的 voiceover 是给语音合成器朗读的口语台词，必须把日期、单位写成自然口语读法，例如写“12月19日”而非“12.19”，写“90秒”而非“90s”，写“360克”而非“360g”；而画面 headline/kicker/metric 可保持简洁视觉符号）：
 {
   "directorConcept": "用一句话交代本支视频的独特视觉创意与拍法（25字内）",
   "visualTheme": "从上述 5 个 key 中选 1 个",

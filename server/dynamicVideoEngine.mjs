@@ -164,19 +164,129 @@ function parseDuration(str) {
   return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]);
 }
 
+/**
+ * 智能口播文本语义标准化（画布保持极简视觉符号，送入 TTS 前自动转为人类自然读法）
+ * 例如：
+ * - "12.19 考研" / "12.12 年终" -> "12月19日 考研" / "12月12日 年终"
+ * - "06:15 AM" -> "早上6点15分"
+ * - "¥1,680/年" -> "1680元每年"
+ * - "1,420 笔" -> "1420笔"
+ * - "2.5h" / "90s" / "360g" -> "2.5小时" / "90秒" / "360克"
+ * - "T-14" -> "倒计时14天"
+ * - "https://igaoda.cn" -> "igaoda点cn"（不念 https://）
+ */
+export function normalizeTextForTts(rawText) {
+  let s = String(rawText || '').trim();
+  if (!s) return '。';
+
+  // 1. 去掉 URL 协议头，避免念出 "h t t p s 冒号斜杠斜杠"
+  s = s.replace(/https?:\/\//gi, '');
+
+  // 2. 去掉千分位逗号（1,420 -> 1420），防止 TTS 把逗号当停顿念错
+  s = s.replace(/(\d),(\d{3})(?!\d)/g, '$1$2');
+
+  // 3. 识别「月.日」日期格式（如 12.19、6.18、11.11、1.1 等），排除版本号(v1.0)、小数单位(2.5h/3.0秒/42.5%)
+  s = s.replace(
+    /(?<![vV\d.])(1[0-2]|0?[1-9])\.([0-3]?\d)(?!\d|\s*(?:%|％|倍|元|块|万|亿|秒|s|h|小时|分钟|分|克|g|kg|MB|GB|px|年|天))/gi,
+    (match, mStr, dStr, offset, full) => {
+      const m = Number(mStr);
+      const d = Number(dStr);
+      if (m < 1 || m > 12 || d < 1 || d > 31) return match;
+      // 如果前面是 "版本" / "¥" / "$" 则保持数字，不转日期
+      const before = full.slice(Math.max(0, offset - 4), offset);
+      if (/[¥￥$]|版本/.test(before)) return match;
+      // 两位日（如 12.19、6.18、11.11）或后面紧跟日期/事件语境词时，转为「X月X日」
+      const after = full.slice(offset + match.length, offset + match.length + 8);
+      const looksLikeEventDate =
+        dStr.length === 2 ||
+        /^\s*(?:考研|初试|复试|开学|大促|消费|节点|发布|答辩|截止|年终|元旦|双|前|后|日|号)/.test(after);
+      return looksLikeEventDate ? `${m}月${d}日` : match;
+    }
+  );
+
+  // 4. 识别 24 小时或 AM/PM 时间（如 06:15 AM -> 早上6点15分，23:10 PM -> 晚上23点10分）
+  s = s.replace(/\b0?(\d{1,2}):(\d{2})\s*(AM|PM)?\b/gi, (_, hStr, minStr, mer) => {
+    const h = Number(hStr);
+    const min = Number(minStr);
+    const prefix = mer
+      ? mer.toUpperCase() === 'AM'
+        ? h < 6
+          ? '凌晨'
+          : '早上'
+        : h >= 18 || h < 12
+          ? '晚上'
+          : '下午'
+      : '';
+    return min === 0 ? `${prefix}${h}点` : `${prefix}${h}点${min}分`;
+  });
+
+  // 5. 识别倒计时简写 T-14 -> 倒计时14天
+  s = s.replace(/\bT-(\d+)\b/gi, '倒计时$1天');
+
+  // 6. 金额与周期单位（¥1680/年 -> 1680元每年，¥39/月 -> 39元每月，¥3 -> 3元）
+  s = s.replace(/[¥￥]\s*(\d+(?:\.\d+)?)\s*\/\s*年/g, '$1元每年');
+  s = s.replace(/[¥￥]\s*(\d+(?:\.\d+)?)\s*\/\s*月/g, '$1元每月');
+  s = s.replace(/[¥￥]\s*(\d+(?:\.\d+)?)\s*\/\s*杯/g, '$1元每杯');
+  s = s.replace(/[¥￥]\s*(\d+(?:\.\d+)?)/g, '$1元');
+
+  // 7. 物理与时间英文单位转中文自然读法
+  s = s.replace(/(\d+(?:\.\d+)?)\s*h\b/gi, '$1小时');
+  s = s.replace(/(\d+(?:\.\d+)?)\s*s\b/gi, '$1秒');
+  s = s.replace(/(\d+(?:\.\d+)?)\s*kg\b/gi, '$1公斤');
+  s = s.replace(/(\d+(?:\.\d+)?)\s*g\b/gi, '$1克');
+  s = s.replace(/(\d+(?:\.\d+)?)\s*ml\b/gi, '$1毫升');
+
+  // 8. 域名点号读法优化（igaoda.cn -> igaoda点cn，避免吞音或乱停顿）
+  s = s.replace(/([a-zA-Z0-9-]+)\.(cn|com|app|io|ai|org|net)\b/gi, '$1点$2');
+
+  // 9. 排版连接符转为自然停顿，避免生读“乘号 / 竖线 / 右箭头”
+  s = s.replace(/\s*(?:→|->|=>)\s*/g, '，变成');
+  s = s.replace(/\s*[·•×|｜]\s*/g, '，');
+  s = s.replace(/\s*\/\s*/g, '、');
+  s = s.replace(/[「」『』【】]/g, '');
+  s = s.replace(/\s+/g, ' ').trim();
+
+  return s || '。';
+}
+
 async function synthesizeCueMp3(text, voiceName, outPath) {
+  const spokenText = normalizeTextForTts(text);
+  const rawPath = `${outPath}.raw.mp3`;
   const tts = new MsEdgeTTS();
   await tts.setMetadata(voiceName, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-  const { audioStream } = tts.toStream(String(text || '。'));
+  const { audioStream } = tts.toStream(spokenText);
   await new Promise((resolve, reject) => {
     const chunks = [];
     audioStream.on('data', (c) => chunks.push(c));
     audioStream.on('end', () => {
-      fs.writeFileSync(outPath, Buffer.concat(chunks));
+      fs.writeFileSync(rawPath, Buffer.concat(chunks));
       resolve();
     });
     audioStream.on('error', reject);
   });
+
+  // 裁剪 TTS 首尾多余空白静音，确保画面切换与人声开口毫秒级严丝合缝
+  try {
+    execFileSync(
+      ffmpegPath,
+      [
+        '-y',
+        '-i',
+        rawPath,
+        '-af',
+        'silenceremove=start_periods=1:start_duration=0.02:start_threshold=-42dB:stop_periods=-1:stop_duration=0.12:stop_threshold=-42dB',
+        '-c:a',
+        'libmp3lame',
+        '-b:a',
+        '64k',
+        outPath,
+      ],
+      { stdio: 'ignore' }
+    );
+    fs.unlinkSync(rawPath);
+  } catch {
+    fs.renameSync(rawPath, outPath);
+  }
 }
 
 function generateRhythmTrackWav(outPath, durationSec, bpm = 116) {
@@ -381,9 +491,9 @@ function drawSceneModule(ctx, scene, theme, p, heroImg) {
       ctx.restore();
     });
 
-    // 动态砸下红色批注印章
-    if (p > 0.45 && scene.stampText) {
-      const sp = easeOutExpo((p - 0.45) * 3.5);
+    // 动态砸下红色批注印章（提前至人声前 28% 处落下，音画更紧凑同步）
+    if (p > 0.28 && scene.stampText) {
+      const sp = easeOutExpo((p - 0.28) * 4.2);
       ctx.save();
       ctx.translate(W - 280, cardY + 560);
       ctx.rotate(-0.18);
@@ -698,7 +808,9 @@ export async function renderDynamicDirectorVideo({
 
   const voiceName = voiceStyle === 'female' ? 'zh-CN-XiaoxiaoNeural' : 'zh-CN-YunxiNeural';
 
-  // 1. 为每个动态镜头合成配音并精确测定每镜时长
+  // 1. 为每个动态镜头合成去静音配音，并精确同步画面时长（前 80ms 呼吸 + 人声 + 后 140ms 气口）
+  const LEAD_IN_SEC = 0.08;
+  const TRAIL_OUT_SEC = 0.14;
   const cueFiles = [];
   const durations = [];
   for (let i = 0; i < scenes.length; i++) {
@@ -708,14 +820,15 @@ export async function renderDynamicDirectorVideo({
     if (cueText) {
       try {
         await synthesizeCueMp3(cueText, voiceName, mp3Path);
-        const dur = Math.max(2.2, getAudioDurationSec(mp3Path) + 0.35);
+        const voiceDur = getAudioDurationSec(mp3Path);
+        const dur = Math.max(1.8, voiceDur + LEAD_IN_SEC + TRAIL_OUT_SEC);
         cueFiles.push({ idx: i, mp3Path });
         durations.push(dur);
       } catch {
-        durations.push(2.8);
+        durations.push(2.6);
       }
     } else {
-      durations.push(2.6);
+      durations.push(2.4);
     }
   }
 
@@ -749,7 +862,7 @@ export async function renderDynamicDirectorVideo({
   const mixLabels = ['[bgm]'];
   cueFiles.forEach((cf, k) => {
     ffmpegInputs.push('-i', cf.mp3Path);
-    const delayMs = Math.round(timeline[cf.idx].start * 1000);
+    const delayMs = Math.round((timeline[cf.idx].start + LEAD_IN_SEC) * 1000);
     filterParts.push(`[${k + 1}:a]adelay=${delayMs}|${delayMs},volume=1.35[v${k}]`);
     mixLabels.push(`[v${k}]`);
   });
@@ -825,10 +938,17 @@ export async function renderDynamicDirectorVideo({
 
     ctx.clearRect(0, 0, W, H);
     drawBackdrop(ctx, theme, productName, curIdx, timeline.length, localP);
+
+    // 镜头进场 0.14s 丝滑微淡入，消除切镜时的生硬感并与人声开口同步
+    const sceneTime = t - item.start;
+    const fadeInAlpha = clamp01(sceneTime / 0.14);
+    ctx.save();
+    ctx.globalAlpha = fadeInAlpha;
     drawSceneModule(ctx, item.scene, theme, localP, heroImg);
     if (item.scene.type !== 'kinetic_flash') {
       drawBottomCaption(ctx, theme, item.scene.caption || item.scene.voiceover);
     }
+    ctx.restore();
 
     const rawRgba = canvas.data();
     const ok = ff.stdin.write(rawRgba);

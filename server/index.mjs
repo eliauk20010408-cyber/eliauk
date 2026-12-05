@@ -801,13 +801,13 @@ app.post('/api/design-video-plan', aiLimiter, enforceDailyBudget, async (req, re
     const promptText = `你是一位顶级动态图形（Motion Graphics）视觉总导演，正在为「${productName || '目标品牌'}」原创一支 **1080×1920 竖屏短视频的完整视觉分镜程序剧本**。
 
 【绝对禁止模板化！】
-- 严禁把所有视频都做成同一种黑底风格或同一种镜头顺序！
-- 请从以下 5 种视觉世界观中挑选**最契合本商品属性与当前热点情绪**的一种（且必须避开历史已用风格：${avoidThemes.length ? avoidThemes.join(', ') : '无'}）：
-  1. "swiss_editorial"（瑞士暖白纸网格 + 朱砂红批注，适合学术/公文/打假/实测报告）
-  2. "kinetic_bw"（黑白高反差快剪撞击，适合强观点/颠覆效率/反常识反转）
-  3. "warm_documentary"（胶片上下宽银幕 + 暖金时间码，适合消费品/深夜自习/生活方式纪实）
-  4. "data_terminal"（深冷终端网格 + 生长柱状图，适合财务/账单/效率对比/B2B 数据解剖）
-  5. "obsidian_keynote"（暗夜影棚聚光灯 + 琥珀金，适合旗舰科技发布）
+- 严禁把所有视频都做成同一种色调或同一种镜头顺序！
+- 请从以下 5 种极简深色系影棚视觉世界观中挑选**最契合本商品属性与当前热点情绪**的一种（且必须避开历史已用风格：${avoidThemes.length ? avoidThemes.join(', ') : '无'}）：
+  1. "swiss_editorial"（深炭墨编辑部 + 朱砂红细线批注，适合学术/公文/打假/实测报告）
+  2. "kinetic_bw"（极夜黑灰杂志快切，深炭与高级铅灰节奏交替，适合强观点/颠覆效率/反常识反转）
+  3. "warm_documentary"（深胡桃胶片宽银幕 + 暖琥珀时间码，适合消费品/深夜自习/生活方式纪实）
+  4. "data_terminal"（极夜冷灰数据室 + 柔和薄荷绿柱状图，适合财务/账单/效率对比/B2B 数据解剖）
+  5. "obsidian_keynote"（静谧曜石发布厅 + 淡香槟金点缀，适合旗舰科技发布）
 
 - 请从以下 8 种可编程原子镜头中，**自由挑选并组合 5 个截然不同的镜头**（顺序完全由你的导演创意决定，每镜自带专属渲染数据字段）：
   - "kinetic_flash": { type, kicker, words: ["短句1","短句2","短句3"], voiceover }
@@ -873,7 +873,7 @@ function buildOfflineDynamicPlan({ productName, siteHost, productDescription, ev
 
   if (pickedTheme === 'swiss_editorial') {
     return {
-      directorConcept: '瑞士白纸编辑部 · 红笔打假与对照实测风',
+      directorConcept: '深炭墨编辑部 · 朱砂红细线批注与对照实测风',
       visualTheme: 'swiss_editorial',
       visualThemeName: VISUAL_THEMES.swiss_editorial.name,
       bpm: 112,
@@ -930,7 +930,7 @@ function buildOfflineDynamicPlan({ productName, siteHost, productDescription, ev
 
   if (pickedTheme === 'warm_documentary') {
     return {
-      directorConcept: '暖调胶片宽银幕 · 时间切片微纪录片风',
+      directorConcept: '深胡桃胶片宽银幕 · 时间切片微纪录片风',
       visualTheme: 'warm_documentary',
       visualThemeName: VISUAL_THEMES.warm_documentary.name,
       bpm: 96,

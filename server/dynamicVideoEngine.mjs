@@ -41,76 +41,81 @@ function ensureFonts() {
 }
 
 /**
- * 5 套极致克制的高级视觉世界观（对标工作台 & igaoda.cn 的纸感留白美学，零廉价渐变与粗重盒子）
+ * 5 套极致克制的深色系电影级视觉世界观（手机竖屏沉浸感拉满，拒绝刺眼纯白与廉价粗重盒子）
  */
 export const VISUAL_THEMES = {
   swiss_editorial: {
-    name: '冷白纸感编辑部',
-    bgTop: '#FFFFFF',
-    bgBottom: '#F4F5F7',
-    surface: '#FFFFFF',
-    text: '#111318',
-    textSecondary: '#414654',
-    textMuted: '#7D8394',
-    accent: '#B4432F', // 极克制公文朱砂红，仅用于 1px 细批注线与关键标识
-    accentSoft: 'rgba(180, 67, 47, 0.08)',
-    border: '#E4E6EC',
-    isDark: false,
+    name: '深炭墨编辑部',
+    bgTop: '#15171C',
+    bgBottom: '#0B0C0F',
+    glow: 'rgba(255, 255, 255, 0.045)',
+    surface: '#1A1D24',
+    text: '#F3F4F6',
+    textSecondary: '#B6BCC8',
+    textMuted: '#727988',
+    accent: '#E0644B', // 暗底上的克制朱砂红，用于 2px 校对细线与关键标示
+    accentSoft: 'rgba(224, 100, 75, 0.14)',
+    border: 'rgba(255, 255, 255, 0.1)',
+    isDark: true,
     bpm: 92,
   },
   kinetic_bw: {
-    name: '极简黑白杂志快切',
-    bgTop: '#FAFAFB',
-    bgBottom: '#F1F2F5',
-    surface: '#FFFFFF',
-    text: '#111318',
-    textSecondary: '#414654',
-    textMuted: '#7D8394',
-    accent: '#111318',
-    accentSoft: 'rgba(17, 19, 24, 0.06)',
-    border: '#E4E6EC',
-    isDark: false,
+    name: '极夜黑灰杂志快切',
+    bgTop: '#0E0F12',
+    bgBottom: '#060708',
+    glow: 'rgba(255, 255, 255, 0.05)',
+    surface: '#1A1C22',
+    text: '#FAFAFA',
+    textSecondary: '#B4B8C4',
+    textMuted: '#6E7382',
+    accent: '#E5E7EB',
+    accentSoft: 'rgba(255, 255, 255, 0.08)',
+    border: 'rgba(255, 255, 255, 0.1)',
+    isDark: true,
     bpm: 118,
   },
   warm_documentary: {
-    name: '暖象牙微纪录片',
-    bgTop: '#FAF8F4',
-    bgBottom: '#F0ECE3',
-    surface: '#FFFFFF',
-    text: '#181614',
-    textSecondary: '#4C4740',
-    textMuted: '#867F75',
-    accent: '#8C6239',
-    accentSoft: 'rgba(140, 98, 57, 0.09)',
-    border: '#E2DDD2',
-    isDark: false,
+    name: '深胡桃胶片微纪录',
+    bgTop: '#1B1612',
+    bgBottom: '#0F0C0A',
+    glow: 'rgba(212, 163, 115, 0.065)',
+    surface: '#241D18',
+    text: '#F5EFE6',
+    textSecondary: '#C2B6A8',
+    textMuted: '#82776B',
+    accent: '#D4A373',
+    accentSoft: 'rgba(212, 163, 115, 0.14)',
+    border: 'rgba(245, 239, 230, 0.11)',
+    isDark: true,
     letterbox: true,
     bpm: 84,
   },
   data_terminal: {
     name: '极夜冷灰数据室',
-    bgTop: '#101216',
-    bgBottom: '#0A0B0E',
-    surface: '#161920',
-    text: '#F4F5F7',
-    textSecondary: '#B8BDC9',
-    textMuted: '#6E7485',
-    accent: '#E2E6EF',
-    accentSoft: 'rgba(244, 245, 247, 0.08)',
+    bgTop: '#10141B',
+    bgBottom: '#080A0E',
+    glow: 'rgba(125, 211, 168, 0.05)',
+    surface: '#161B24',
+    text: '#F0F4F8',
+    textSecondary: '#B0BAC8',
+    textMuted: '#697485',
+    accent: '#7DD3A8',
+    accentSoft: 'rgba(125, 211, 168, 0.12)',
     border: 'rgba(255, 255, 255, 0.1)',
     isDark: true,
     bpm: 96,
   },
   obsidian_keynote: {
     name: '静谧曜石发布厅',
-    bgTop: '#0E0F12',
-    bgBottom: '#08090B',
-    surface: '#14161B',
+    bgTop: '#101116',
+    bgBottom: '#07080A',
+    glow: 'rgba(212, 180, 124, 0.06)',
+    surface: '#161820',
     text: '#F5F6F8',
     textSecondary: '#B4B9C5',
     textMuted: '#6D7280',
     accent: '#D4B47C',
-    accentSoft: 'rgba(212, 180, 124, 0.1)',
+    accentSoft: 'rgba(212, 180, 124, 0.12)',
     border: 'rgba(255, 255, 255, 0.09)',
     isDark: true,
     bpm: 90,
@@ -350,7 +355,7 @@ function generateAmbientPadWav(outPath, durationSec) {
 }
 
 /**
- * 极简高级纸感底景（零网格噪音、零笨重顶部条，仅有柔和纸面渐变 + 1px 极细呼吸进度线）
+ * 极简高级深色电影底景（柔和影棚顶光渐变 + 1px 极细呼吸进度线，零刺眼纯白）
  */
 function drawBackdrop(ctx, theme, brandName, sceneIdx, totalScenes, localT) {
   const grad = ctx.createLinearGradient(0, 0, 0, H);
@@ -359,8 +364,15 @@ function drawBackdrop(ctx, theme, brandName, sceneIdx, totalScenes, localT) {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, H);
 
+  // 电影影棚级柔和中心微光，让深色背景有空间深度而非死黑一块
+  const rad = ctx.createRadialGradient(W / 2, H * 0.34, 40, W / 2, H * 0.38, 860);
+  rad.addColorStop(0, theme.glow || 'rgba(255, 255, 255, 0.045)');
+  rad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = rad;
+  ctx.fillRect(0, 0, W, H);
+
   if (theme.letterbox) {
-    ctx.fillStyle = '#141210';
+    ctx.fillStyle = '#060504';
     ctx.fillRect(0, 0, W, 92);
     ctx.fillRect(0, H - 92, W, 92);
   }
@@ -425,15 +437,16 @@ function drawSceneModule(ctx, scene, theme, p, heroImg) {
     const localP = (p * words.length) % 1;
     const invert = idx % 2 === 1;
 
+    // 深色系交替质感切镜（深炭底 ↔ 高级铅灰底，绝不闪出刺眼纯白屏）
     if (invert) {
-      ctx.fillStyle = theme.text;
+      ctx.fillStyle = theme.surface;
       ctx.fillRect(0, 0, W, H);
     }
 
     const alpha = clamp01(localP * 4.5);
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = invert ? theme.bgTop : theme.text;
+    ctx.fillStyle = invert ? theme.accent : theme.text;
     ctx.font = '400 92px EditSerif, "SimSun", Georgia, serif';
     ctx.textAlign = 'center';
     const lines = wrapText(ctx, word, W - 180, 3);
@@ -443,7 +456,7 @@ function drawSceneModule(ctx, scene, theme, p, heroImg) {
 
     if (scene.kicker) {
       ctx.font = '400 24px EditSans, "Microsoft YaHei", sans-serif';
-      ctx.fillStyle = invert ? 'rgba(255,255,255,0.55)' : theme.textMuted;
+      ctx.fillStyle = theme.textMuted;
       ctx.fillText(scene.kicker, W / 2, 340);
     }
     ctx.restore();

@@ -37,11 +37,11 @@ const THEME_PREVIEW_STYLE: Record<
   DynamicVisualTheme,
   { name: string; bg: string; fg: string; accent: string }
 > = {
-  swiss_editorial: { name: '冷白纸感编辑部', bg: '#F8F9FB', fg: '#111318', accent: '#B4432F' },
-  kinetic_bw: { name: '极简黑白杂志快切', bg: '#FAFAFB', fg: '#111318', accent: '#111318' },
-  warm_documentary: { name: '暖象牙微纪录片', bg: '#FAF8F4', fg: '#181614', accent: '#8C6239' },
-  data_terminal: { name: '极夜冷灰数据室', bg: '#101216', fg: '#F4F5F7', accent: '#E2E6EF' },
-  obsidian_keynote: { name: '静谧曜石发布厅', bg: '#0E0F12', fg: '#F5F6F8', accent: '#D4B47C' },
+  swiss_editorial: { name: '深炭墨编辑部', bg: '#15171C', fg: '#F3F4F6', accent: '#E0644B' },
+  kinetic_bw: { name: '极夜黑灰杂志快切', bg: '#0E0F12', fg: '#FAFAFA', accent: '#E5E7EB' },
+  warm_documentary: { name: '深胡桃胶片微纪录', bg: '#1B1612', fg: '#F5EFE6', accent: '#D4A373' },
+  data_terminal: { name: '极夜冷灰数据室', bg: '#10141B', fg: '#F0F4F8', accent: '#7DD3A8' },
+  obsidian_keynote: { name: '静谧曜石发布厅', bg: '#101116', fg: '#F5F6F8', accent: '#D4B47C' },
 };
 
 export const DynamicVideoStudio: React.FC<DynamicVideoStudioProps> = ({
@@ -101,7 +101,7 @@ export const DynamicVideoStudio: React.FC<DynamicVideoStudioProps> = ({
     [apiKey, productDescription, productName, realWorldEvent, selectedAngles, textModel, websiteUrl]
   );
 
-  // 根据当前商品自动挑最匹配的首发视觉世界观（稿达->白纸打假、冰萃->暖胶片、轻记->数据解剖）
+  // 根据当前商品自动挑最匹配的首发视觉世界观（稿达->深炭墨编辑部、冰萃->深胡桃胶片、轻记->冷灰数据室）
   useEffect(() => {
     const txt = `${productName} ${productDescription}`.toLowerCase();
     const initialAvoid: DynamicVisualTheme[] = [];

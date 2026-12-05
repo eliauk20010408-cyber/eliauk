@@ -16,12 +16,25 @@ export interface UploadedImage {
 }
 
 export interface ProductInput {
+  websiteUrl?: string;
   productName: string;
   productDescription: string;
   targetAudience: string;
   goal: PromoGoal;
   budgetMode: BudgetMode;
   images: UploadedImage[];
+}
+
+export interface FetchedWebsiteSnapshot {
+  url: string;
+  productName: string;
+  pageTitle: string;
+  metaDescription: string;
+  headings: string[];
+  productDescription: string;
+  contentHash: string;
+  charCount: number;
+  isSpaHint: boolean;
 }
 
 export interface UsageMetrics {

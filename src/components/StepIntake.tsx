@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Sparkles,
   Upload,
@@ -9,8 +9,11 @@ import {
   Layers,
   CheckCircle2,
   Lightbulb,
+  Globe,
+  ShieldCheck,
+  AlertTriangle,
 } from 'lucide-react';
-import { BudgetMode, ProductInput, PromoGoal, UploadedImage } from '../types';
+import { BudgetMode, FetchedWebsiteSnapshot, ProductInput, PromoGoal, UploadedImage } from '../types';
 import { SAMPLE_PRODUCTS } from '../data/presets';
 
 interface StepIntakeProps {
@@ -43,6 +46,41 @@ const BUDGETS: { id: BudgetMode; title: string; cost: string; desc: string }[] =
 
 export const StepIntake: React.FC<StepIntakeProps> = ({ value, onChange, onAnalyze, loading }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [fetchingUrl, setFetchingUrl] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [fetchedInfo, setFetchedInfo] = useState<FetchedWebsiteSnapshot | null>(null);
+
+  const handleFetchWebsite = async () => {
+    const rawUrl = (value.websiteUrl || '').trim();
+    if (!rawUrl || fetchingUrl) return;
+    setFetchingUrl(true);
+    setFetchError(null);
+    setFetchedInfo(null);
+
+    try {
+      const resp = await fetch('/api/fetch-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: rawUrl }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data?.error || `抓取失败（HTTP ${resp.status}）`);
+      }
+      const snap: FetchedWebsiteSnapshot = data.snapshot;
+      setFetchedInfo(snap);
+      onChange({
+        ...value,
+        websiteUrl: snap.url,
+        productName: snap.productName || value.productName,
+        productDescription: snap.productDescription || value.productDescription,
+      });
+    } catch (err) {
+      setFetchError(err instanceof Error ? err.message : '抓取官网失败，请检查网址后重试');
+    } finally {
+      setFetchingUrl(false);
+    }
+  };
 
   const handleFiles = (files: FileList | null) => {
     if (!files) return;
@@ -108,6 +146,86 @@ export const StepIntake: React.FC<StepIntakeProps> = ({ value, onChange, onAnaly
           </div>
 
           <div className="space-y-5">
+            {/* Day 3 核心亮点：输入官网一键自动抓取卖点（带 SSRF 安全拦截） */}
+            <div className="rounded-xl border border-rose-200/80 bg-gradient-to-br from-rose-50/60 via-white to-amber-50/40 p-4">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <label className="flex items-center gap-1.5 text-sm font-bold text-stone-900">
+                  <Globe className="h-4 w-4 text-rose-600" />
+                  输入产品官网，一键自动抓取卖点
+                  <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">
+                    懒人托管入口
+                  </span>
+                </label>
+                <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  已开启 SSRF 内网防护
+                </span>
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  type="text"
+                  value={value.websiteUrl || ''}
+                  onChange={(e) => {
+                    setFetchError(null);
+                    onChange({ ...value, websiteUrl: e.target.value });
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleFetchWebsite();
+                    }
+                  }}
+                  placeholder="粘贴客户或自己的官网，如：igaoda.cn 或 https://example.com"
+                  className="flex-1 rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={fetchingUrl || !(value.websiteUrl || '').trim()}
+                  onClick={handleFetchWebsite}
+                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white shadow-2xs transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:bg-stone-300"
+                >
+                  {fetchingUrl ? (
+                    <>
+                      <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                      抓取中...
+                    </>
+                  ) : (
+                    <>
+                      <Globe className="h-4 w-4" />
+                      一键抓卖点
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {fetchError && (
+                <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>{fetchError}</span>
+                </div>
+              )}
+
+              {fetchedInfo && !fetchError && (
+                <div
+                  className={`mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${
+                    fetchedInfo.isSpaHint
+                      ? 'border-amber-200 bg-amber-50 text-amber-800'
+                      : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  }`}
+                >
+                  <span className="flex items-center gap-1.5 font-medium">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                    {fetchedInfo.isSpaHint
+                      ? `已抓到基础信息（${fetchedInfo.charCount} 字），该站属于动态前端页面，建议在下方再补充 2 句核心卖点`
+                      : `抓取成功！已自动提取 ${fetchedInfo.headings.length} 条卖点标题、共 ${fetchedInfo.charCount} 字并填入下方`}
+                  </span>
+                  <span className="font-mono text-[10px] opacity-75">
+                    指纹 #{fetchedInfo.contentHash}
+                  </span>
+                </div>
+              )}
+            </div>
+
             {/* 产品名称 & 目标客群 */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>

@@ -6,6 +6,13 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
 import { renderApplePromoVideo, GENERATED_VIDEOS_DIR } from './appleVideoRenderer.mjs';
+import { fetchWebsiteSnapshot } from './urlFetcher.mjs';
+import {
+  callGeminiJson,
+  validateAndNormalizeInsight,
+  validateAndNormalizeAssets,
+  SchemaValidationError,
+} from './aiClient.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -55,27 +62,10 @@ function getApiKey(req) {
   return (process.env.GEMINI_API_KEY || '').trim();
 }
 
-function parseJsonSafe(rawText) {
-  if (!rawText) throw new Error('模型未返回有效文本');
-  const trimmed = rawText.trim();
-  try {
-    return JSON.parse(trimmed);
-  } catch {
-    // 尝试提取 ```json ... ``` 代码块
-    const match = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
-    if (match && match[1]) {
-      return JSON.parse(match[1].trim());
-    }
-    const firstBrace = trimmed.indexOf('{');
-    const lastBrace = trimmed.lastIndexOf('}');
-    if (firstBrace !== -1 && lastBrace !== -1) {
-      return JSON.parse(trimmed.slice(firstBrace, lastBrace + 1));
-    }
-    throw new Error('模型返回格式解析失败，请重试');
-  }
-}
-
 function formatFriendlyError(err) {
+  if (err instanceof SchemaValidationError) {
+    return `AI 输出结构校验未通过（已自动重试）：${err.message}，请再点一次重试。`;
+  }
   const msg = err?.message || String(err);
   if (msg.includes('API_KEY_INVALID') || msg.includes('API key not valid')) {
     return 'Gemini API Key 无效，请检查右上角「API 与模型设置」中填写的 Key 是否正确。';
@@ -87,7 +77,7 @@ function formatFriendlyError(err) {
     return 'API 请求触发频率或额度限制（429），请稍等片刻再试，或在设置中切换更轻量的模型。';
   }
   if (msg.includes('fetch failed') || msg.includes('ECONNREFUSED') || msg.includes('ETIMEDOUT')) {
-    return '无法连接到 Google Gemini API 服务器，请检查本机网络或代理设置后重试。';
+    return '连接 Google Gemini API 超时或网络受阻，请检查本机网络/代理设置后重试。';
   }
   return `调用 Gemini 失败：${msg}`;
 }
@@ -102,6 +92,26 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+// Day 3 新增：安全抓取客户官网卖点（内置 SSRF 防护 + 大小/超时熔断 + 内容指纹）
+app.post('/api/fetch-url', async (req, res) => {
+  try {
+    const rawUrl = String(req.body?.url || '').trim();
+    if (!rawUrl) {
+      return res.status(400).json({ error: '请输入要抓取的产品官网链接（例如 igaoda.cn）' });
+    }
+    const snapshot = await fetchWebsiteSnapshot(rawUrl);
+    res.json({ snapshot });
+  } catch (err) {
+    const msg = err?.message || String(err);
+    const isClientBlocked =
+      msg.includes('安全拦截') ||
+      msg.includes('网址格式不正确') ||
+      msg.includes('请输入') ||
+      msg.includes('非网页内容');
+    res.status(isClientBlocked ? 400 : 502).json({ error: msg });
+  }
+});
+
 // 第一步：产品优点分析 + 站在用户立场挖掘宣传点
 app.post('/api/analyze', async (req, res) => {
   try {
@@ -111,6 +121,7 @@ app.post('/api/analyze', async (req, res) => {
       targetAudience = '',
       goal = 'traffic',
       images = [],
+      avoidAngles = [],
       model = process.env.GEMINI_TEXT_MODEL || 'gemini-4-hydrogen',
     } = req.body || {};
 
@@ -141,6 +152,14 @@ ${productDescription}
 - 商家预估的目标客群：${targetAudience || '（未指定，请你根据产品精准推断最容易买单的人群）'}
 - 核心推广目标：${goalMap[goal] || goalMap.traffic}
 ${images.length > 0 ? `- 商家同时上传了 ${images.length} 张产品实拍/截图，请结合图片里的视觉卖点一起分析。` : ''}
+${
+  Array.isArray(avoidAngles) && avoidAngles.length > 0
+    ? `- 【去重约束 · 过去 14 天已推送过以下角度，本次严禁重复，必须挖掘全新切入点】：\n  ${avoidAngles
+        .slice(0, 14)
+        .map((a, i) => `${i + 1}. ${String(a)}`)
+        .join('\n  ')}`
+    : ''
+}
 
 请严格按照以下 JSON 格式返回结果（不要输出任何 Markdown 解释文字，只输出合法 JSON，全部使用自然、接地气的简体中文）：
 {
@@ -171,7 +190,6 @@ ${images.length > 0 ? `- 商家同时上传了 ${images.length} 张产品实拍/
    - 情绪/体验共鸣（让人觉得懂自己、想收藏转发）
 2. 严禁使用“行业领先”“全方位赋能”“革命性体验”等空洞 AI 广告词，必须像真实用户聊天一样具体、锋利、有场景感。`;
 
-    const ai = new GoogleGenAI({ apiKey });
     const parts = [{ text: promptText }];
 
     for (const img of images.slice(0, 3)) {
@@ -185,18 +203,13 @@ ${images.length > 0 ? `- 商家同时上传了 ${images.length} 张产品实拍/
       }
     }
 
-    const response = await ai.models.generateContent({
+    const { data: insight, inputTokens, outputTokens, attempts } = await callGeminiJson({
+      apiKey,
       model,
-      contents: [{ role: 'user', parts }],
-      config: {
-        responseMimeType: 'application/json',
-        temperature: 0.75,
-      },
+      parts,
+      temperature: 0.75,
+      validator: validateAndNormalizeInsight,
     });
-
-    const insight = parseJsonSafe(response.text);
-    const inputTokens = response.usageMetadata?.promptTokenCount || 0;
-    const outputTokens = response.usageMetadata?.candidatesTokenCount || 0;
 
     res.json({
       insight,
@@ -205,6 +218,7 @@ ${images.length > 0 ? `- 商家同时上传了 ${images.length} 张产品实拍/
         outputTokens,
         estimatedCostRmb: estimateCostRmb(model, inputTokens, outputTokens),
         model,
+        attempts,
       },
     });
   } catch (err) {
@@ -390,19 +404,13 @@ ${anglesText}
 
 注意：抖音 scenes 数组请输出 5~6 个连贯分镜，完整覆盖开头钩子 → 痛点放大 → 产品演示/核心卖点 → 对比证言 → 行动引导（CTA）。`;
 
-    const ai = new GoogleGenAI({ apiKey });
-    const response = await ai.models.generateContent({
+    const { data: assets, inputTokens, outputTokens, attempts } = await callGeminiJson({
+      apiKey,
       model,
-      contents: [{ role: 'user', parts: [{ text: promptText }] }],
-      config: {
-        responseMimeType: 'application/json',
-        temperature: 0.8,
-      },
+      parts: [{ text: promptText }],
+      temperature: 0.8,
+      validator: (raw) => validateAndNormalizeAssets(raw, { needXhs, needDouyin }),
     });
-
-    const assets = parseJsonSafe(response.text);
-    const inputTokens = response.usageMetadata?.promptTokenCount || 0;
-    const outputTokens = response.usageMetadata?.candidatesTokenCount || 0;
 
     res.json({
       assets,
@@ -411,6 +419,7 @@ ${anglesText}
         outputTokens,
         estimatedCostRmb: estimateCostRmb(model, inputTokens, outputTokens),
         model,
+        attempts,
       },
     });
   } catch (err) {

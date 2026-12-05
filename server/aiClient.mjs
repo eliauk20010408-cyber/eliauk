@@ -154,6 +154,62 @@ export function validateAndNormalizeAssets(raw, { needWebsite = true, needXhs, n
 }
 
 /**
+ * Day 4 商用质量闸门：自动质检官方宣传物料是否混入营销号口吻、水军刷评词或广告法极限词
+ * 供 Eval 评测脚本与 Day 7 定时推送前自动校验共用
+ */
+const BANNED_MARKETING_TERMS = [
+  '家人们谁懂啊',
+  '家人们',
+  '绝绝子',
+  '智商税',
+  '直接打脸',
+  '评论区扣',
+  '扣666',
+  '自来水安利',
+  '全网第一',
+  '绝对第一',
+  '100%有效',
+  '100%通过',
+  '史上最强',
+  '闭眼冲',
+  '血泪避坑',
+];
+
+export function auditOfficialContent(payload, { expectedEventKeyword = '' } = {}) {
+  const flatText = JSON.stringify(payload || {});
+  const hits = BANNED_MARKETING_TERMS.filter((term) => flatText.includes(term));
+
+  const hasWebsiteArticle = Boolean(
+    payload?.websiteArticle?.title &&
+      Array.isArray(payload?.websiteArticle?.sections) &&
+      payload.websiteArticle.sections.length >= 2
+  );
+  const hasSlides = Array.isArray(payload?.xiaohongshu?.slides) && payload.xiaohongshu.slides.length >= 3;
+  const hasDouyinScenes = Array.isArray(payload?.douyin?.scenes) && payload.douyin.scenes.length >= 4;
+  const eventBound = expectedEventKeyword ? flatText.includes(expectedEventKeyword) : true;
+
+  // 100 分制商用质量分：结构完整 40 分 + 无营销号/极限词 40 分 + 现实节点融入 20 分
+  let score = 0;
+  if (hasWebsiteArticle) score += 16;
+  if (hasSlides) score += 12;
+  if (hasDouyinScenes) score += 12;
+  score += Math.max(0, 40 - hits.length * 15);
+  if (eventBound) score += 20;
+
+  return {
+    score,
+    passed: score >= 85 && hits.length === 0,
+    bannedHits: hits,
+    checks: {
+      hasWebsiteArticle,
+      hasSlides,
+      hasDouyinScenes,
+      eventBound,
+    },
+  };
+}
+
+/**
  * 商用级 Gemini JSON 调用封装：超时保护 + 自动指数退避重试 + 严格 Schema 校验
  */
 export async function callGeminiJson({

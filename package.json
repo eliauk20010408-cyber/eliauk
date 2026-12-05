@@ -7,7 +7,9 @@
     "dev": "concurrently \"npm run server\" \"vite\"",
     "server": "node server/index.mjs",
     "build": "vite build",
-    "start": "node server/index.mjs"
+    "start": "node server/index.mjs",
+    "eval": "node evals/runEval.mjs",
+    "eval:live": "node evals/runEval.mjs --live"
   },
   "dependencies": {
     "@google/genai": "^1.43.0",

@@ -1,0 +1,266 @@
+{
+  "mode": "offline",
+  "model": "gemini-4-hydrogen",
+  "generatedAt": "2026/12/5 19:48:27",
+  "summary": {
+    "avgScore": 100,
+    "passCount": 5,
+    "totalCount": 5
+  },
+  "negativeProbe": {
+    "blocked": true,
+    "score": 20,
+    "hits": [
+      "家人们谁懂啊",
+      "家人们",
+      "智商税",
+      "直接打脸",
+      "评论区扣",
+      "扣666",
+      "全网第一",
+      "绝对第一",
+      "100%有效",
+      "闭眼冲"
+    ]
+  },
+  "cases": [
+    {
+      "id": "case-1-academic-saas",
+      "industry": "学术 / 政企 SaaS",
+      "productName": "稿达",
+      "matchedEventLabel": "12.19 考研初试",
+      "matchedEventTiming": "倒计时 14 天",
+      "sampleTitle": "写在 12.19 考研初试 前：稿达 的节点效率与交付说明",
+      "latencyMs": 12,
+      "costRmb": 0.0265,
+      "attempts": 1,
+      "audit": {
+        "score": 100,
+        "passed": true,
+        "bannedHits": [],
+        "checks": {
+          "hasWebsiteArticle": true,
+          "hasSlides": true,
+          "hasDouyinScenes": true,
+          "eventBound": true
+        }
+      }
+    },
+    {
+      "id": "case-2-efficiency-app",
+      "industry": "个人效率软件",
+      "productName": "轻记",
+      "matchedEventLabel": "1.1 新年规划节点",
+      "matchedEventTiming": "倒计时 27 天",
+      "sampleTitle": "写在 1.1 新年规划节点 前：轻记 的节点效率与交付说明",
+      "latencyMs": 12,
+      "costRmb": 0.0265,
+      "attempts": 1,
+      "audit": {
+        "score": 100,
+        "passed": true,
+        "bannedHits": [],
+        "checks": {
+          "hasWebsiteArticle": true,
+          "hasSlides": true,
+          "hasDouyinScenes": true,
+          "eventBound": true
+        }
+      }
+    },
+    {
+      "id": "case-3-consumer-hardware",
+      "industry": "实体消费硬件",
+      "productName": "冰萃 Go",
+      "matchedEventLabel": "12 月底 年终述职季",
+      "matchedEventTiming": "倒计时 23 天",
+      "sampleTitle": "写在 12 月底 年终述职季 前：冰萃 Go 的节点效率与交付说明",
+      "latencyMs": 12,
+      "costRmb": 0.0265,
+      "attempts": 1,
+      "audit": {
+        "score": 100,
+        "passed": true,
+        "bannedHits": [],
+        "checks": {
+          "hasWebsiteArticle": true,
+          "hasSlides": true,
+          "hasDouyinScenes": true,
+          "eventBound": true
+        }
+      }
+    },
+    {
+      "id": "case-4-education-agency",
+      "industry": "教培 / 备考机构",
+      "productName": "研途学堂",
+      "matchedEventLabel": "12.19 考研初试",
+      "matchedEventTiming": "倒计时 14 天",
+      "sampleTitle": "写在 12.19 考研初试 前：研途学堂 的节点效率与交付说明",
+      "latencyMs": 12,
+      "costRmb": 0.0265,
+      "attempts": 1,
+      "audit": {
+        "score": 100,
+        "passed": true,
+        "bannedHits": [],
+        "checks": {
+          "hasWebsiteArticle": true,
+          "hasSlides": true,
+          "hasDouyinScenes": true,
+          "eventBound": true
+        }
+      }
+    },
+    {
+      "id": "case-5-b2b-enterprise",
+      "industry": "B2B 企业服务",
+      "productName": "云签合同",
+      "matchedEventLabel": "12 月底 年终述职季",
+      "matchedEventTiming": "倒计时 23 天",
+      "sampleTitle": "写在 12 月底 年终述职季 前：云签合同 的节点效率与交付说明",
+      "latencyMs": 12,
+      "costRmb": 0.0265,
+      "attempts": 1,
+      "audit": {
+        "score": 100,
+        "passed": true,
+        "bannedHits": [],
+        "checks": {
+          "hasWebsiteArticle": true,
+          "hasSlides": true,
+          "hasDouyinScenes": true,
+          "eventBound": true
+        }
+      }
+    }
+  ],
+  "unitEconomics": [
+    {
+      "model": "gemini-3.8-flash",
+      "label": "Gemini 3.8 Flash（极致低价）",
+      "inputUsdPerM": 0.15,
+      "outputUsdPerM": 0.6,
+      "avgInputTokens": 2600,
+      "avgOutputTokens": 2400,
+      "recommendedFor": "大批量日常推送首选",
+      "singleRunRmb": 0.0133,
+      "tiers": [
+        {
+          "tierId": "free_trial",
+          "tierName": "3 天免费体验",
+          "priceRmb": 0,
+          "monthlyRuns": 3,
+          "monthlyAiCostRmb": 0.04,
+          "grossMarginPct": 0,
+          "costRatioPct": 0,
+          "meetsTenPercentRule": true
+        },
+        {
+          "tierId": "personal",
+          "tierName": "个人商家版",
+          "priceRmb": 39,
+          "monthlyRuns": 30,
+          "monthlyAiCostRmb": 0.4,
+          "grossMarginPct": 99,
+          "costRatioPct": 1.03,
+          "meetsTenPercentRule": true
+        },
+        {
+          "tierId": "agency",
+          "tierName": "机构多品牌版",
+          "priceRmb": 199,
+          "monthlyRuns": 300,
+          "monthlyAiCostRmb": 3.99,
+          "grossMarginPct": 98,
+          "costRatioPct": 2.01,
+          "meetsTenPercentRule": true
+        }
+      ]
+    },
+    {
+      "model": "gemini-4-hydrogen",
+      "label": "Gemini 4 Hydrogen（均衡主力）",
+      "inputUsdPerM": 0.3,
+      "outputUsdPerM": 1.2,
+      "avgInputTokens": 2600,
+      "avgOutputTokens": 2400,
+      "recommendedFor": "默认推荐：质感与毛利最佳平衡",
+      "singleRunRmb": 0.0265,
+      "tiers": [
+        {
+          "tierId": "free_trial",
+          "tierName": "3 天免费体验",
+          "priceRmb": 0,
+          "monthlyRuns": 3,
+          "monthlyAiCostRmb": 0.08,
+          "grossMarginPct": 0,
+          "costRatioPct": 0,
+          "meetsTenPercentRule": true
+        },
+        {
+          "tierId": "personal",
+          "tierName": "个人商家版",
+          "priceRmb": 39,
+          "monthlyRuns": 30,
+          "monthlyAiCostRmb": 0.79,
+          "grossMarginPct": 98,
+          "costRatioPct": 2.03,
+          "meetsTenPercentRule": true
+        },
+        {
+          "tierId": "agency",
+          "tierName": "机构多品牌版",
+          "priceRmb": 199,
+          "monthlyRuns": 300,
+          "monthlyAiCostRmb": 7.95,
+          "grossMarginPct": 96,
+          "costRatioPct": 3.99,
+          "meetsTenPercentRule": true
+        }
+      ]
+    },
+    {
+      "model": "gemini-4-neon",
+      "label": "Gemini 4 Neon（深度旗舰）",
+      "inputUsdPerM": 1.25,
+      "outputUsdPerM": 5,
+      "avgInputTokens": 2600,
+      "avgOutputTokens": 2400,
+      "recommendedFor": "重要大节点/高客单品牌专栏",
+      "singleRunRmb": 0.1106,
+      "tiers": [
+        {
+          "tierId": "free_trial",
+          "tierName": "3 天免费体验",
+          "priceRmb": 0,
+          "monthlyRuns": 3,
+          "monthlyAiCostRmb": 0.33,
+          "grossMarginPct": 0,
+          "costRatioPct": 0,
+          "meetsTenPercentRule": false
+        },
+        {
+          "tierId": "personal",
+          "tierName": "个人商家版",
+          "priceRmb": 39,
+          "monthlyRuns": 30,
+          "monthlyAiCostRmb": 3.32,
+          "grossMarginPct": 91.5,
+          "costRatioPct": 8.51,
+          "meetsTenPercentRule": true
+        },
+        {
+          "tierId": "agency",
+          "tierName": "机构多品牌版",
+          "priceRmb": 199,
+          "monthlyRuns": 300,
+          "monthlyAiCostRmb": 33.18,
+          "grossMarginPct": 83.3,
+          "costRatioPct": 16.67,
+          "meetsTenPercentRule": false
+        }
+      ]
+    }
+  ]
+}

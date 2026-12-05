@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Plus, ArrowUpRight, SlidersHorizontal, Trash2, X, Globe, Clock } from 'lucide-react';
+import { Plus, ArrowUpRight, SlidersHorizontal, Trash2, X, Globe, Clock, ArrowLeft } from 'lucide-react';
 import { BrandMonitor } from '../types';
 
 interface BrandLibraryViewProps {
   brands: BrandMonitor[];
   activeBrandId: string | null;
   storageMode: string;
+  onBack: () => void;
   onUseBrand: (brand: BrandMonitor) => void;
   onCreateBrand: (payload: Partial<BrandMonitor>) => Promise<void>;
   onUpdateBrand: (id: string, patch: Partial<BrandMonitor>) => Promise<void>;
@@ -27,6 +28,7 @@ export const BrandLibraryView: React.FC<BrandLibraryViewProps> = ({
   brands,
   activeBrandId,
   storageMode,
+  onBack,
   onUseBrand,
   onCreateBrand,
   onUpdateBrand,
@@ -86,10 +88,19 @@ export const BrandLibraryView: React.FC<BrandLibraryViewProps> = ({
     <div className="mx-auto w-full max-w-[920px] pt-4 pb-16">
       <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="text-[12px] text-[#7d8394]">
-            长期托管档案 · {storageMode === 'supabase' ? 'Supabase 云端数据库' : '本地持久化存储'}
+          <div className="flex items-center gap-2 text-[12.5px] text-[#5e6473]">
+            <button
+              type="button"
+              onClick={onBack}
+              className="inline-flex items-center gap-1 font-medium text-[#414654] transition hover:text-[#111318]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              返回工作台
+            </button>
+            <span className="text-[#bfc5d2]">/</span>
+            <span>{storageMode === 'supabase' ? 'Supabase 云端数据库' : '本地持久化存储'}</span>
           </div>
-          <h1 className="font-display mt-1.5 text-[28px] font-medium text-[#111318]">品牌托管库</h1>
+          <h1 className="font-display mt-2 text-[28px] font-medium text-[#111318]">品牌托管库</h1>
         </div>
         <button
           type="button"

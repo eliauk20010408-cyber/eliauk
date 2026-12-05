@@ -655,9 +655,14 @@ export function App() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-12 items-center justify-between px-5 sm:px-8">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-6 w-6 items-center justify-center rounded-md bg-[#111318] text-xs font-semibold text-white lg:hidden">
+            <button
+              type="button"
+              onClick={() => setView('studio')}
+              className="flex h-6 w-6 items-center justify-center rounded-md bg-[#111318] text-xs font-semibold text-white lg:hidden"
+              title="返回工作台"
+            >
               推
-            </div>
+            </button>
             <span className="text-[12.5px] text-[#5e6473] tabular-nums">{todayText}</span>
             {view === 'studio' && input.realWorldEvent && (
               <span className="rounded-full border border-[#e4e6ec] bg-white px-2.5 py-0.5 text-[12px] text-[#414654] tabular-nums">
@@ -667,19 +672,38 @@ export function App() {
           </div>
 
           <div className="flex items-center gap-2">
-            {/* 移动端快捷切换 */}
+            {/* 移动端/窄屏完整三入口切换（带选中高亮） */}
             <div className="flex items-center gap-1 lg:hidden">
               <button
                 type="button"
+                onClick={() => setView('studio')}
+                className={`rounded-full px-2.5 py-1 text-[12px] transition ${
+                  view === 'studio'
+                    ? 'bg-[#111318] font-medium text-white'
+                    : 'border border-[#e4e6ec] bg-white text-[#414654]'
+                }`}
+              >
+                工作台
+              </button>
+              <button
+                type="button"
                 onClick={() => setView('brands')}
-                className="rounded-full border border-[#e4e6ec] bg-white px-2.5 py-1 text-[12px] text-[#414654]"
+                className={`rounded-full px-2.5 py-1 text-[12px] transition ${
+                  view === 'brands'
+                    ? 'bg-[#111318] font-medium text-white'
+                    : 'border border-[#e4e6ec] bg-white text-[#414654]'
+                }`}
               >
                 品牌({brands.length})
               </button>
               <button
                 type="button"
                 onClick={() => setView('pushes')}
-                className="rounded-full border border-[#e4e6ec] bg-white px-2.5 py-1 text-[12px] text-[#414654]"
+                className={`rounded-full px-2.5 py-1 text-[12px] transition ${
+                  view === 'pushes'
+                    ? 'bg-[#111318] font-medium text-white'
+                    : 'border border-[#e4e6ec] bg-white text-[#414654]'
+                }`}
               >
                 历史({pushes.length})
               </button>
@@ -736,6 +760,7 @@ export function App() {
               brands={brands}
               activeBrandId={activeBrandId}
               storageMode={storageMode}
+              onBack={() => setView('studio')}
               onUseBrand={handleUseBrand}
               onCreateBrand={handleCreateBrand}
               onUpdateBrand={handleUpdateBrand}

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowUpRight, Trash2, Calendar } from 'lucide-react';
+import { ArrowUpRight, Trash2, Calendar, ArrowLeft } from 'lucide-react';
 import { BrandMonitor, DailyPushRecord } from '../types';
 
 interface PushHistoryViewProps {
@@ -40,8 +40,19 @@ export const PushHistoryView: React.FC<PushHistoryViewProps> = ({
     <div className="mx-auto w-full max-w-[920px] pt-4 pb-16">
       <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="text-[12px] text-[#7d8394]">历史归档与 14 天卖点去重记忆</div>
-          <h1 className="font-display mt-1.5 text-[28px] font-medium text-[#111318]">官方推送库</h1>
+          <div className="flex items-center gap-2 text-[12.5px] text-[#5e6473]">
+            <button
+              type="button"
+              onClick={onGoCreate}
+              className="inline-flex items-center gap-1 font-medium text-[#414654] transition hover:text-[#111318]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              返回工作台
+            </button>
+            <span className="text-[#bfc5d2]">/</span>
+            <span>14 天卖点去重记忆</span>
+          </div>
+          <h1 className="font-display mt-2 text-[28px] font-medium text-[#111318]">官方推送库</h1>
         </div>
 
         {/* 极简品牌筛选条 */}

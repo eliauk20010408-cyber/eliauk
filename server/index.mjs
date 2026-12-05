@@ -15,6 +15,19 @@ const PORT = Number(process.env.PORT || 3001);
 
 app.use(cors());
 app.use(express.json({ limit: '25mb' }));
+
+// Day 2 商用观测中间件：记录每一笔 /api 请求的方法、路径、状态码与耗时，排错时 1 秒定位
+app.use('/api', (req, res, next) => {
+  const startedAt = Date.now();
+  res.on('finish', () => {
+    const costMs = Date.now() - startedAt;
+    const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+    const icon = res.statusCode >= 500 ? '🔴' : res.statusCode >= 400 ? '🟡' : '🟢';
+    console.log(`${icon} [${time}] ${req.method} /api${req.path} -> ${res.statusCode} (${costMs}ms)`);
+  });
+  next();
+});
+
 app.use('/generated_videos', express.static(GENERATED_VIDEOS_DIR));
 
 // 根据不同模型估算单次调用人民币成本（以 1 USD ≈ 7.25 RMB 粗略估算，给用户可控费用参考）

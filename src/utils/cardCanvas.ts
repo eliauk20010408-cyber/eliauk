@@ -164,7 +164,7 @@ export async function exportXhsCardPng(options: {
   // 2. 顶部品牌 & 页码栏
   ctx.font = '600 32px "PingFang SC", "Microsoft YaHei", sans-serif';
   ctx.fillStyle = isBoldRed ? '#FFFFFF' : p.textSecondary;
-  ctx.fillText(productName || '爆点工坊推荐', 72, 108);
+  ctx.fillText(productName || '推流官推荐', 72, 108);
 
   const pageLabel = `${pageIndex + 1} / ${totalPages}`;
   const labelW = ctx.measureText(pageLabel).width + 44;
@@ -333,7 +333,7 @@ export async function exportXhsCardPng(options: {
   // 最底部水印标注
   ctx.font = '500 26px "PingFang SC", "Microsoft YaHei", sans-serif';
   ctx.fillStyle = isBoldRed ? 'rgba(255,255,255,0.8)' : p.textSecondary;
-  ctx.fillText('由 爆点工坊 AI 推广引擎 生成 · 1080×1440 小红书高清规格', 72, height - 48);
+  ctx.fillText('由 推流官 FlowPilot 生成 · 1080×1440 小红书高清规格', 72, height - 48);
 
   // 下载 PNG
   const link = document.createElement('a');

@@ -296,13 +296,13 @@ export function App() {
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="text-base font-black tracking-tight text-stone-900">爆点工坊</span>
-                <span className="rounded-md bg-stone-100 px-1.5 py-0.5 text-[10px] font-bold text-stone-600">
-                  MVP v0.1
+                <span className="text-base font-black tracking-tight text-stone-900">推流官</span>
+                <span className="rounded-md bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-600">
+                  FlowPilot
                 </span>
               </div>
               <p className="hidden text-[11px] text-stone-400 sm:block">
-                以客户视角找卖点 · 抖音/小红书低成本爆款引擎
+                长期抓取新卖点 · 每日推送抖音/小红书推流物料
               </p>
             </div>
           </div>

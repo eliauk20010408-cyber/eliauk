@@ -425,7 +425,7 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
                 >
                   <div className="flex items-center justify-between text-xs font-semibold">
                     <span style={{ color: cardTheme === 'bold_red' ? '#FFFFFF' : activePalette.textSecondary }}>
-                      {productName || '爆点工坊推荐'}
+                      {productName || '推流官推荐'}
                     </span>
                     <span
                       className="rounded-full px-2.5 py-0.5 text-[11px] font-bold"

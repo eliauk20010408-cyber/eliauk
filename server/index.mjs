@@ -522,5 +522,5 @@ if (fs.existsSync(distDir)) {
 }
 
 app.listen(PORT, () => {
-  console.log(`✅ 爆点工坊后端服务已启动: http://localhost:${PORT}`);
+  console.log(`✅ 推流官 FlowPilot 后端服务已启动: http://localhost:${PORT}`);
 });

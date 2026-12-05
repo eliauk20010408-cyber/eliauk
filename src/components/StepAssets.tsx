@@ -18,15 +18,20 @@ import {
   CardTheme,
   GeneratedAssets,
   RealWorldEvent,
+  SellingAngle,
   UsageMetrics,
 } from '../types';
 import { CARD_THEMES, exportXhsCardPng } from '../utils/cardCanvas';
-import { AppleVideoStudio } from './AppleVideoStudio';
+import { DynamicVideoStudio } from './DynamicVideoStudio';
 
 interface StepAssetsProps {
   productName: string;
   websiteUrl?: string;
+  productDescription: string;
   realWorldEvent: RealWorldEvent | null;
+  selectedAngles: SellingAngle[];
+  apiKey?: string;
+  textModel?: string;
   assets: GeneratedAssets;
   fallbackAppleVideo: AppleVideoBlueprint;
   uploadedImages: string[];
@@ -52,9 +57,12 @@ const THEME_SWATCH: Record<CardTheme, string> = {
 export const StepAssets: React.FC<StepAssetsProps> = ({
   productName,
   websiteUrl,
+  productDescription,
   realWorldEvent,
+  selectedAngles,
+  apiKey,
+  textModel,
   assets,
-  fallbackAppleVideo,
   uploadedImages,
   aiGeneratedImage,
   onGenerateAiImage,
@@ -618,12 +626,17 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
         </div>
       )}
 
-      {/* ================= TAB 4：Apple 风官方发布短片 ================= */}
+      {/* ================= TAB 4：AI 动态视觉导演工作室（每次结构与画风都不同） ================= */}
       {activeTab === 'apple_video' && (
-        <AppleVideoStudio
+        <DynamicVideoStudio
           productName={productName}
-          initialBlueprint={assets.appleVideo || fallbackAppleVideo}
+          websiteUrl={websiteUrl}
+          productDescription={productDescription}
+          realWorldEvent={realWorldEvent}
+          selectedAngles={selectedAngles}
           availableImages={availableVideoImages}
+          apiKey={apiKey}
+          textModel={textModel}
         />
       )}
     </div>

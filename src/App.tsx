@@ -831,7 +831,11 @@ export function App() {
             <StepAssets
               productName={input.productName}
               websiteUrl={input.websiteUrl}
+              productDescription={input.productDescription}
               realWorldEvent={input.realWorldEvent}
+              selectedAngles={(insight?.angles || []).filter((a) => a.selected)}
+              apiKey={usingRealApi ? settings.apiKey : ''}
+              textModel={settings.textModel}
               assets={assets}
               fallbackAppleVideo={buildFallbackAppleVideo(
                 input,

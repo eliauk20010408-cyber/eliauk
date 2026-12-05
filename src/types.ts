@@ -184,11 +184,61 @@ export interface AppleVideoBlueprint {
   voiceCues: string[];
 }
 
+export type DynamicVisualTheme =
+  | 'swiss_editorial'
+  | 'kinetic_bw'
+  | 'warm_documentary'
+  | 'data_terminal'
+  | 'obsidian_keynote';
+
+export type DynamicSceneType =
+  | 'kinetic_flash'
+  | 'red_pen_proof'
+  | 'split_versus'
+  | 'metric_boom'
+  | 'clock_scene'
+  | 'bar_chart_autopsy'
+  | 'checklist_cards'
+  | 'spotlight_hero'
+  | 'minimal_outro';
+
+export interface DynamicVideoScene {
+  type: DynamicSceneType;
+  kicker?: string;
+  headline?: string;
+  subline?: string;
+  voiceover: string;
+  caption?: string;
+  words?: string[];
+  items?: string[];
+  stampText?: string;
+  leftLabel?: string;
+  leftText?: string;
+  rightLabel?: string;
+  rightText?: string;
+  beforeMetric?: string;
+  metric?: string;
+  clockText?: string;
+  bars?: { label: string; value: number; display?: string }[];
+  ctaText?: string;
+}
+
+export interface DynamicVideoPlan {
+  directorConcept: string;
+  visualTheme: DynamicVisualTheme;
+  visualThemeName?: string;
+  bpm?: number;
+  scenes: DynamicVideoScene[];
+}
+
 export interface RenderedAppleVideo {
   videoUrl: string;
   fileName: string;
   durationSec: number;
   fileSizeMb: number;
+  visualTheme?: string;
+  visualThemeName?: string;
+  directorConcept?: string;
 }
 
 export interface GeneratedAssets {

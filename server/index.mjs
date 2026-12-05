@@ -6,6 +6,7 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
 import { renderApplePromoVideo, GENERATED_VIDEOS_DIR } from './appleVideoRenderer.mjs';
+import { renderDynamicDirectorVideo, VISUAL_THEMES } from './dynamicVideoEngine.mjs';
 import { fetchWebsiteSnapshot, assertSafePublicUrl } from './urlFetcher.mjs';
 import { getUpcomingRealWorldEvents } from './eventCalendar.mjs';
 import {
@@ -763,7 +764,358 @@ app.post('/api/generate-image', aiLimiter, enforceDailyBudget, async (req, res) 
   }
 });
 
-// 苹果风发布会动效宣传片一键渲染接口（1080×1920 竖屏 MP4，零外部视频 API 成本）
+// AI 视觉总导演：每次动态从零编排全新视觉世界观 + 差异化原子镜头剧本（彻底打破固定视频模板！）
+app.post('/api/design-video-plan', aiLimiter, enforceDailyBudget, async (req, res) => {
+  try {
+    const {
+      productName = '',
+      websiteUrl = '',
+      productDescription = '',
+      realWorldEvent = null,
+      selectedAngles = [],
+      avoidThemes = [],
+      model = process.env.GEMINI_TEXT_MODEL || 'gemini-4-hydrogen',
+    } = req.body || {};
+
+    const apiKey = getApiKey(req);
+    const siteHost = (websiteUrl || `${productName || 'brand'}.com`).replace(/^https?:\/\//, '').replace(/\/$/, '');
+    const evShort = realWorldEvent?.shortLabel || realWorldEvent?.title || '当下关键节点';
+    const primaryAngle = selectedAngles[0]?.hookTitle || `${productName} 核心亮点`;
+
+    // 若未配置真实 API Key，基于产品 + avoidThemes 自动轮换不同视觉世界观与镜头结构（保证每次点击都彻底变样）
+    if (!apiKey) {
+      const themeKeys = Object.keys(VISUAL_THEMES);
+      const candidates = themeKeys.filter((k) => !avoidThemes.includes(k));
+      const picked = candidates[0] || themeKeys[Math.floor(Math.random() * themeKeys.length)];
+      const plan = buildOfflineDynamicPlan({
+        productName: productName || '本品牌',
+        siteHost,
+        productDescription,
+        evShort,
+        primaryAngle,
+        pickedTheme: picked,
+      });
+      return res.json({ plan, isFallback: true });
+    }
+
+    const promptText = `你是一位顶级动态图形（Motion Graphics）视觉总导演，正在为「${productName || '目标品牌'}」原创一支 **1080×1920 竖屏短视频的完整视觉分镜程序剧本**。
+
+【绝对禁止模板化！】
+- 严禁把所有视频都做成同一种黑底风格或同一种镜头顺序！
+- 请从以下 5 种视觉世界观中挑选**最契合本商品属性与当前热点情绪**的一种（且必须避开历史已用风格：${avoidThemes.length ? avoidThemes.join(', ') : '无'}）：
+  1. "swiss_editorial"（瑞士暖白纸网格 + 朱砂红批注，适合学术/公文/打假/实测报告）
+  2. "kinetic_bw"（黑白高反差快剪撞击，适合强观点/颠覆效率/反常识反转）
+  3. "warm_documentary"（胶片上下宽银幕 + 暖金时间码，适合消费品/深夜自习/生活方式纪实）
+  4. "data_terminal"（深冷终端网格 + 生长柱状图，适合财务/账单/效率对比/B2B 数据解剖）
+  5. "obsidian_keynote"（暗夜影棚聚光灯 + 琥珀金，适合旗舰科技发布）
+
+- 请从以下 8 种可编程原子镜头中，**自由挑选并组合 5 个截然不同的镜头**（顺序完全由你的导演创意决定，每镜自带专属渲染数据字段）：
+  - "kinetic_flash": { type, kicker, words: ["短句1","短句2","短句3"], voiceover }
+  - "red_pen_proof": { type, kicker, headline, items: ["样本行1","样本行2","样本行3"], stampText: "4字红章如查无此文", voiceover, caption }
+  - "split_versus": { type, kicker, headline, leftLabel, leftText, rightLabel, rightText, voiceover, caption }
+  - "metric_boom": { type, kicker, beforeMetric: "旧指标可空", metric: "巨型核心数字", headline, subline, voiceover, caption }
+  - "clock_scene": { type, clockText: "如 06:15 AM", headline, subline, voiceover, caption }
+  - "bar_chart_autopsy": { type, kicker, headline, bars: [{label, value: 0~100, display}], voiceover, caption }
+  - "checklist_cards": { type, kicker, headline, items: ["要点1","要点2","要点3"], voiceover, caption }
+  - "minimal_outro": { type, headline, subline, ctaText, voiceover, caption }
+
+【本次创作素材】
+- 品牌与官网：${productName} (${siteHost})
+- 商品核心属性：${productDescription}
+- 结合现实热点：${evShort}
+- 选定创意切入：${primaryAngle}
+
+请严格返回合法 JSON：
+{
+  "directorConcept": "用一句话交代本支视频的独特视觉创意与拍法（25字内）",
+  "visualTheme": "从上述 5 个 key 中选 1 个",
+  "bpm": 116,
+  "scenes": [ ...5 个按上述字段精确填写的镜头对象，最后一个用 minimal_outro... ]
+}`;
+
+    const { data: plan, inputTokens, outputTokens } = await callGeminiJson({
+      apiKey,
+      model,
+      parts: [{ text: promptText }],
+      temperature: 0.85,
+      validator: (raw) => {
+        if (!raw || !Array.isArray(raw.scenes) || raw.scenes.length < 3) {
+          throw new SchemaValidationError('动态视频剧本缺少 scenes（至少 3 镜）');
+        }
+        const themeKey = VISUAL_THEMES[raw.visualTheme] ? raw.visualTheme : 'swiss_editorial';
+        return {
+          directorConcept: String(raw.directorConcept || '定制原创动态视觉短片'),
+          visualTheme: themeKey,
+          visualThemeName: VISUAL_THEMES[themeKey].name,
+          bpm: Number(raw.bpm || VISUAL_THEMES[themeKey].bpm || 116),
+          scenes: raw.scenes.slice(0, 7),
+        };
+      },
+    });
+
+    const cost = estimateCostRmb(model, inputTokens, outputTokens);
+    recordBudgetSpend(cost);
+    res.json({
+      plan,
+      usage: { inputTokens, outputTokens, estimatedCostRmb: cost, model },
+    });
+  } catch (err) {
+    console.error('[design-video-plan error]', err);
+    res.status(500).json({ error: formatFriendlyError(err) });
+  }
+});
+
+function buildOfflineDynamicPlan({ productName, siteHost, productDescription, evShort, primaryAngle, pickedTheme }) {
+  const txt = `${productName} ${productDescription}`.toLowerCase();
+  const isIgaoda = txt.includes('稿达') || txt.includes('溯源') || txt.includes('文献');
+  const isCoffee = txt.includes('咖啡') || txt.includes('冰萃') || txt.includes('冷萃');
+  const isFin = txt.includes('轻记') || txt.includes('账单') || txt.includes('记账');
+
+  if (pickedTheme === 'swiss_editorial') {
+    return {
+      directorConcept: '瑞士白纸编辑部 · 红笔打假与对照实测风',
+      visualTheme: 'swiss_editorial',
+      visualThemeName: VISUAL_THEMES.swiss_editorial.name,
+      bpm: 112,
+      scenes: [
+        {
+          type: 'red_pen_proof',
+          kicker: `样本抽检 · ${evShort}`,
+          headline: isIgaoda ? '3 条 AI 参考文献，2 条查无此文' : `${evShort}最容易翻车的 3 处隐患`,
+          items: isIgaoda
+            ? ['Zhang et al. (2025)《管理评论》P.118 — 期刊无此文', '李明 (2024) 调研样本量 4820 例 — 数据系模型编造', '王华 (2023) 原文可查 — 符合规范']
+            : ['传统流程步骤割裂，临近截止反复返工', '人工肉眼核对耗费 70% 有效精力', '缺乏标准沉淀，交付质量极不稳定'],
+          stampText: isIgaoda ? '查无此文' : '高危返工',
+          voiceover: isIgaoda
+            ? `抽检 ${evShort} 热门速成综述，看起来天衣无缝的引文，竟有四成在数据库查无此文。`
+            : `临近 ${evShort}，真正拖垮进度的往往不是难度，而是看不见的返工隐患。`,
+          caption: isIgaoda ? '抽检样本中，大量拼贴型假引文查无此文' : '把隐性返工扼杀在交付之前',
+        },
+        {
+          type: 'split_versus',
+          kicker: '双方案现场对照',
+          headline: '把同一项真实任务交给两套流程',
+          leftLabel: '传统 / 通用方式',
+          leftText: isIgaoda ? '靠概率背诵文献与心算数字，导师一查当场退稿' : '繁琐手工衔接，耗时漫长且极易出错',
+          rightLabel: `${productName} 方案`,
+          rightText: isIgaoda ? '逐条绑定原始文献原文 + 真实统计引擎，未核验不交付' : '核心能力一步闭环，结果透明随时可复核',
+          voiceover: isIgaoda
+            ? '稿达坚持引用逐条锚定原文，统计来自真实计算，没过核验门禁坚决不交付。'
+            : `换成 ${productName}，把最耗神的环节直接变成透明可控的标准流程。`,
+          caption: `${productName} · 以真实机制替代人工兜底`,
+        },
+        {
+          type: 'metric_boom',
+          kicker: '核心交付标准',
+          beforeMetric: isIgaoda ? '42% 失真率' : '数小时手工',
+          metric: isIgaoda ? '100% 溯源' : '一步直达',
+          headline: isIgaoda ? '每一条引用经得起抽查' : '把时间还给真正重要的判断',
+          subline: `${productName} · 为正式场合提供稳妥交付`,
+          voiceover: isIgaoda
+            ? '从四成假引文风险到百分之百原文可溯，每一处出处都能一键直达。'
+            : `大幅压缩重复损耗，让你在 ${evShort} 从容收官。`,
+          caption: isIgaoda ? '逐条原文可查 · 真实计算引擎' : '高效稳妥 · 细节可控',
+        },
+        {
+          type: 'minimal_outro',
+          headline: isIgaoda ? '让每一次交付，有据可查' : `${productName}，用事实赢得信赖`,
+          subline: `${evShort}官方专题已上线`,
+          ctaText: `访问 ${siteHost}`,
+          voiceover: `访问 ${siteHost}，用你手头的真实材料亲自验证。`,
+          caption: siteHost,
+        },
+      ],
+    };
+  }
+
+  if (pickedTheme === 'warm_documentary') {
+    return {
+      directorConcept: '暖调胶片宽银幕 · 时间切片微纪录片风',
+      visualTheme: 'warm_documentary',
+      visualThemeName: VISUAL_THEMES.warm_documentary.name,
+      bpm: 96,
+      scenes: [
+        {
+          type: 'clock_scene',
+          clockText: isCoffee ? '06:15 AM' : '23:10 PM',
+          headline: isCoffee ? '寒冬早六点，外卖还没开门' : `临近 ${evShort}，书桌前的最后一道关`,
+          subline: isCoffee ? '不想再提前 12 小时把壶塞进冰箱' : primaryAngle.slice(0, 26),
+          voiceover: isCoffee
+            ? `凌晨六点十五分，距离 ${evShort} 越来越近，外卖没开门，传统冷萃又忘了提前泡。`
+            : `深夜十一点，距离 ${evShort} 的截止线越来越近，此刻最需要的是可靠而不是花哨。`,
+          caption: isCoffee ? '06:15 AM · 书桌微纪录' : `23:10 PM · ${evShort}真实切片`,
+        },
+        {
+          type: 'metric_boom',
+          kicker: isCoffee ? '微压真空提速 480 倍' : '效率物理压缩',
+          beforeMetric: isCoffee ? '12 小时冷藏' : '反复人工返工',
+          metric: isCoffee ? '90 秒' : '一次过审',
+          headline: isCoffee ? '普通冰水加粉，现萃丝滑冷萃' : `${productName} 让高压节点从容不迫`,
+          subline: isCoffee ? '360g 轻量静音，满电连做 15 杯' : '核心能力直击关键瓶颈，减少情绪内耗',
+          voiceover: isCoffee
+            ? '冰萃 Go 用微压真空技术，把十二小时冷萃压缩到九十秒，丝滑不苦。'
+            : `${productName} 把最容易出错的繁琐步骤前置为清晰可控的标准。`,
+          caption: isCoffee ? '12 小时 → 90 秒低温现萃' : `${productName} · 稳妥交付`,
+        },
+        {
+          type: 'checklist_cards',
+          kicker: '真实日常细节',
+          headline: isCoffee ? '从自习室到高铁小桌板' : `${productName} 的三处实在体验`,
+          items: isCoffee
+            ? ['360g 如一瓶矿泉水，装进背包零负担', '不绑定高价胶囊，自选精品豆单杯约 3 元', '双层保冰杯身，30 秒清水冲净无死角']
+            : ['直击当下高频痛点，零多余复杂步骤', '过程与结果清晰可复核，拒绝黑盒冒险', `完整说明与入口已在 ${siteHost} 公开`],
+          voiceover: isCoffee
+            ? '三百六十克随行机身，不绑胶囊单杯约三元，随时拥有精品馆口感。'
+            : `每一处细节都围绕真实场景打磨，开箱即可融入你的日常节奏。`,
+          caption: isCoffee ? '360g · 续航 15 杯 · 单杯约 ¥3' : '细节经得起日常检验',
+        },
+        {
+          type: 'minimal_outro',
+          headline: isCoffee ? '90 秒，随时清醒开局' : `${productName}，陪你稳步前行`,
+          subline: `${productName} 官方出品`,
+          ctaText: siteHost,
+          voiceover: `了解 ${productName} 更多真实细节，欢迎访问 ${siteHost}。`,
+          caption: siteHost,
+        },
+      ],
+    };
+  }
+
+  if (pickedTheme === 'data_terminal') {
+    return {
+      directorConcept: '冷峻数据解剖终端 · 动态生长柱状图对比风',
+      visualTheme: 'data_terminal',
+      visualThemeName: VISUAL_THEMES.data_terminal.name,
+      bpm: 118,
+      scenes: [
+        {
+          type: 'kinetic_flash',
+          kicker: `DATA AUTOPSY · ${evShort}`,
+          words: isFin ? ['1,420 笔流水', '钱去哪了？', '3 秒拆穿真相'] : [`${evShort}`, '时间都耗在哪？', '用数据拆给你看'],
+          voiceover: isFin
+            ? '翻开全年一千四百二十笔零碎消费，钱到底被谁悄悄花掉了？三秒拆穿真相。'
+            : `临近 ${evShort}，时间究竟是被什么悄悄吞噬的？我们直接用数据拆开看。`,
+        },
+        {
+          type: 'bar_chart_autopsy',
+          kicker: isFin ? '隐形吞金兽分布' : '隐性耗时拆解',
+          headline: isFin ? '31% 支出藏在 40 元以下小额消费' : '传统流程 70% 精力耗在机械重复',
+          bars: isFin
+            ? [
+                { label: '高频外卖与即时饮品', value: 84, display: '14.8%' },
+                { label: '深夜零散情绪下单', value: 64, display: '11.2%' },
+                { label: '7 个忘关的自动续费', value: 46, display: '¥1,680/年' },
+              ]
+            : [
+                { label: '人工查证与反复核对', value: 86, display: '46%' },
+                { label: '格式排版与口径对齐', value: 62, display: '28%' },
+                { label: '真正的核心创意判断', value: 34, display: '26%' },
+              ],
+          voiceover: isFin
+            ? '吞掉三成支出的不是大件，而是忘关的七个自动续费和无数小额高频消费。'
+            : '真正消耗精力的往往不是思考本身，而是繁琐低效的重复核对与整理。',
+          caption: isFin ? '3 秒自动聚合全年隐形支出' : '识别隐性损耗，把精力还给核心思考',
+        },
+        {
+          type: 'metric_boom',
+          kicker: `${productName} 实测提效`,
+          beforeMetric: isFin ? '手工拉表 2.5h' : '数小时重复工序',
+          metric: isFin ? '3.0 秒' : '1 步闭环',
+          headline: isFin ? '语音速记 + 账单秒级成图' : `${productName} 让流程清晰可控`,
+          subline: isFin ? '超预算前温和提醒 · 情侣室友共享 AA' : primaryAngle.slice(0, 28),
+          voiceover: isFin
+            ? '把微信支付宝账单丢进轻记，三秒自动分类成图，基础版永久免费。'
+            : `接入 ${productName} 后，繁琐工序一步闭环，结果透明可查。`,
+          caption: isFin ? '基础版永久免费 · 3 秒现金流体检' : `${productName} · 效率跃迁`,
+        },
+        {
+          type: 'minimal_outro',
+          headline: isFin ? '每一笔去向，清晰可控' : `${productName} · 数据与效率之选`,
+          subline: '官方在线体验已开放',
+          ctaText: `访问 ${siteHost}`,
+          voiceover: `前往 ${siteHost}，三秒开启你的高效工作流。`,
+          caption: siteHost,
+        },
+      ],
+    };
+  }
+
+  // kinetic_bw 或 obsidian_keynote：高频黑白闪切字效撞击大片
+  return {
+    directorConcept: '高频黑白快剪撞击 · Apple Don’t Blink 节奏大片',
+    visualTheme: pickedTheme,
+    visualThemeName: VISUAL_THEMES[pickedTheme]?.name || '高频快剪',
+    bpm: 128,
+    scenes: [
+      {
+        type: 'kinetic_flash',
+        kicker: `${productName} · ${evShort}`,
+        words: [evShort, '告别套路', '看真本事', productName],
+        voiceover: `${evShort}在即，告别空洞套路，直接看 ${productName} 的真本事。`,
+      },
+      {
+        type: 'split_versus',
+        kicker: '一秒看清差距',
+        headline: primaryAngle.slice(0, 22),
+        leftLabel: '旧体验',
+        leftText: '耗时、失控、反复返工',
+        rightLabel: productName,
+        rightText: '事实驱动、透明可控、一步直达',
+        voiceover: `对比旧流程的耗时与不确定性，${productName} 用清晰可控的标准直击核心。`,
+        caption: '对比即答案',
+      },
+      {
+        type: 'spotlight_hero',
+        kicker: '核心实力拆解',
+        headline: `为什么选择 ${productName}`,
+        items: [
+          '直击当下节点最真实的效率与质量痛点',
+          '关键环节可核查、可复算，拒绝黑盒盲猜',
+          `现已全面上线官网 ${siteHost}`,
+        ],
+        voiceover: `每一项能力都来自真实场景打磨，没有冗余噱头，只交付经得起检验的结果。`,
+        caption: `${productName} · 官方出品`,
+      },
+      {
+        type: 'minimal_outro',
+        headline: `${productName}，让结果自己说话`,
+        subline: `${evShort} · 立即体验`,
+        ctaText: `访问 ${siteHost}`,
+        voiceover: `访问 ${siteHost}，现在就开始体验。`,
+        caption: siteHost,
+      },
+    ],
+  };
+}
+
+// 动态 AI 导演视频一键渲染接口（1080×1920 MP4，完全按 AI 编排的视觉世界观与原子镜头渲染）
+app.post('/api/render-dynamic-video', async (req, res) => {
+  try {
+    const {
+      productName = 'FlowPilot',
+      plan,
+      images = [],
+      voiceStyle = 'male',
+    } = req.body || {};
+
+    if (!plan || !Array.isArray(plan.scenes) || plan.scenes.length < 2) {
+      return res.status(400).json({ error: '缺少有效的动态视频导演剧本（plan.scenes）' });
+    }
+
+    const result = await renderDynamicDirectorVideo({
+      productName,
+      plan,
+      images,
+      voiceStyle,
+    });
+    res.json(result);
+  } catch (err) {
+    console.error('[render-dynamic-video error]', err);
+    res.status(500).json({ error: `渲染动态导演短片失败：${err?.message || String(err)}` });
+  }
+});
+
+// 保留旧版苹果风接口向下兼容
 app.post('/api/render-apple-video', async (req, res) => {
   try {
     const {

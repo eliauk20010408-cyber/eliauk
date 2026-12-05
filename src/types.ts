@@ -197,3 +197,38 @@ export interface AppSettings {
   imageModel: string;
   demoMode: boolean;
 }
+
+export interface BrandMonitor {
+  id: string;
+  brand_name: string;
+  website_url: string;
+  product_description: string;
+  target_audience: string;
+  goal: PromoGoal;
+  tone: ContentTone;
+  last_content_hash: string;
+  push_enabled: boolean;
+  push_hour: number;
+  webhook_url: string;
+  notify_email: string;
+  last_pushed_at: string | null;
+  created_at: string;
+  updated_at: string;
+  recent_push_count_14d?: number;
+  recent_angle_count_14d?: number;
+}
+
+export interface DailyPushRecord {
+  id: string;
+  brand_id: string | null;
+  brand_name: string;
+  website_url: string;
+  event_title: string;
+  event_badge: string;
+  angle_titles: string[];
+  assets: GeneratedAssets;
+  audit_score: number;
+  push_status: 'saved' | 'pushed' | 'failed';
+  push_channels: string[];
+  created_at: string;
+}

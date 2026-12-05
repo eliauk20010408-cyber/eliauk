@@ -6,14 +6,27 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
 import { renderApplePromoVideo, GENERATED_VIDEOS_DIR } from './appleVideoRenderer.mjs';
-import { fetchWebsiteSnapshot } from './urlFetcher.mjs';
+import { fetchWebsiteSnapshot, assertSafePublicUrl } from './urlFetcher.mjs';
 import { getUpcomingRealWorldEvents } from './eventCalendar.mjs';
 import {
   callGeminiJson,
   validateAndNormalizeInsight,
   validateAndNormalizeAssets,
+  auditOfficialContent,
   SchemaValidationError,
 } from './aiClient.mjs';
+import {
+  getStorageMode,
+  listBrands,
+  createBrand,
+  updateBrand,
+  deleteBrand,
+  getRecentAvoidAngles,
+  listPushes,
+  createPushRecord,
+  deletePushRecord,
+  recordUsageLog,
+} from './store.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -87,10 +100,122 @@ function formatFriendlyError(err) {
 app.get('/api/health', (req, res) => {
   res.json({
     ok: true,
+    storageMode: getStorageMode(),
     hasServerApiKey: Boolean((process.env.GEMINI_API_KEY || '').trim()),
     defaultTextModel: process.env.GEMINI_TEXT_MODEL || 'gemini-4-hydrogen',
     defaultImageModel: process.env.GEMINI_IMAGE_MODEL || 'gemini-3.1-flash-image',
   });
+});
+
+// ================= Day 5 新增：品牌托管档案库 & 每日官方推送历史库 =================
+app.get('/api/brands', async (req, res) => {
+  try {
+    const brands = await listBrands();
+    res.json({ brands, storageMode: getStorageMode() });
+  } catch (err) {
+    res.status(500).json({ error: `读取品牌托管库失败：${err?.message || String(err)}` });
+  }
+});
+
+app.post('/api/brands', async (req, res) => {
+  try {
+    const body = req.body || {};
+    if (!String(body.brand_name || '').trim() || !String(body.product_description || '').trim()) {
+      return res.status(400).json({ error: '请填写品牌名称与产品核心事实后再保存托管' });
+    }
+    if (String(body.webhook_url || '').trim()) {
+      await assertSafePublicUrl(body.webhook_url);
+    }
+    const brand = await createBrand(body);
+    res.status(201).json({ brand });
+  } catch (err) {
+    const msg = err?.message || String(err);
+    res.status(msg.includes('安全拦截') || msg.includes('网址格式') ? 400 : 500).json({ error: msg });
+  }
+});
+
+app.patch('/api/brands/:id', async (req, res) => {
+  try {
+    const body = req.body || {};
+    if (String(body.webhook_url || '').trim()) {
+      await assertSafePublicUrl(body.webhook_url);
+    }
+    const brand = await updateBrand(req.params.id, body);
+    if (!brand) return res.status(404).json({ error: '未找到该托管品牌' });
+    res.json({ brand });
+  } catch (err) {
+    const msg = err?.message || String(err);
+    res.status(msg.includes('安全拦截') || msg.includes('网址格式') ? 400 : 500).json({ error: msg });
+  }
+});
+
+app.delete('/api/brands/:id', async (req, res) => {
+  try {
+    const ok = await deleteBrand(req.params.id);
+    if (!ok) return res.status(404).json({ error: '未找到该托管品牌' });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: `移除品牌失败：${err?.message || String(err)}` });
+  }
+});
+
+// 获取某品牌近 14 天已发布过的官方选题（用于自动去重）
+app.get('/api/brands/:id/avoid-angles', async (req, res) => {
+  try {
+    const angles = await getRecentAvoidAngles(req.params.id, 14);
+    res.json({ angles });
+  } catch (err) {
+    res.status(500).json({ error: `读取去重记忆失败：${err?.message || String(err)}` });
+  }
+});
+
+// 每日官方推送历史库
+app.get('/api/pushes', async (req, res) => {
+  try {
+    const brandId = String(req.query?.brandId || '').trim();
+    const limit = Math.min(100, Math.max(1, Number(req.query?.limit || 30)));
+    const pushes = await listPushes({ brandId, limit });
+    res.json({ pushes, storageMode: getStorageMode() });
+  } catch (err) {
+    res.status(500).json({ error: `读取官方推送库失败：${err?.message || String(err)}` });
+  }
+});
+
+app.post('/api/pushes', async (req, res) => {
+  try {
+    const body = req.body || {};
+    if (!body.assets) {
+      return res.status(400).json({ error: '缺少待归档的官方发布物料数据' });
+    }
+    const audit = auditOfficialContent(body.assets, {
+      expectedEventKeyword: String(body.event_title || '').slice(0, 4),
+    });
+    const push = await createPushRecord({
+      ...body,
+      audit_score: audit.score,
+    });
+    await recordUsageLog({
+      brand_id: push.brand_id,
+      action: 'archive_push',
+      model: String(body.model || ''),
+      input_tokens: Number(body.input_tokens || 0),
+      output_tokens: Number(body.output_tokens || 0),
+      estimated_cost_rmb: Number(body.estimated_cost_rmb || 0),
+    });
+    res.status(201).json({ push, audit });
+  } catch (err) {
+    res.status(500).json({ error: `归档官方物料失败：${err?.message || String(err)}` });
+  }
+});
+
+app.delete('/api/pushes/:id', async (req, res) => {
+  try {
+    const ok = await deletePushRecord(req.params.id);
+    if (!ok) return res.status(404).json({ error: '未找到该条推送记录' });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: `删除推送记录失败：${err?.message || String(err)}` });
+  }
 });
 
 // Day 3 新增：现实事件日历雷达（根据当前真实日期 + 产品关键词，返回近期倒计时现实节点）

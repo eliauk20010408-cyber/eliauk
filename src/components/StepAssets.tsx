@@ -10,6 +10,7 @@ import {
   Film,
   Globe,
   Wand2,
+  BookmarkCheck,
 } from 'lucide-react';
 import {
   AppleVideoBlueprint,
@@ -36,6 +37,9 @@ interface StepAssetsProps {
   onBackToAngles: () => void;
   onRegenerate: () => void;
   regenerating: boolean;
+  onArchivePush: () => Promise<void>;
+  archiving: boolean;
+  archivedScore: number | null;
 }
 
 const THEME_SWATCH: Record<CardTheme, string> = {
@@ -58,6 +62,9 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
   onBackToAngles,
   onRegenerate,
   regenerating,
+  onArchivePush,
+  archiving,
+  archivedScore,
 }) => {
   const initialTab: AssetTabKey = assets.websiteArticle
     ? 'website'
@@ -224,15 +231,35 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
           </button>
         </div>
 
-        <button
-          type="button"
-          disabled={regenerating}
-          onClick={onRegenerate}
-          className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-medium text-[#475569] shadow-2xs ring-1 ring-black/[0.07] transition hover:text-[#0A0A0C] disabled:opacity-40"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${regenerating ? 'animate-spin' : ''}`} />
-          换一版
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={archiving || archivedScore !== null}
+            onClick={onArchivePush}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+              archivedScore !== null
+                ? 'border border-[#c9e6d9] bg-[#eef7f3] text-[#0d7654]'
+                : 'bg-[#111318] text-white hover:bg-[#2a2e38] disabled:opacity-40'
+            }`}
+          >
+            <BookmarkCheck className="h-3.5 w-3.5" />
+            {archivedScore !== null
+              ? `已入库 · ${archivedScore}分`
+              : archiving
+                ? '归档中…'
+                : '归档入库'}
+          </button>
+
+          <button
+            type="button"
+            disabled={regenerating}
+            onClick={onRegenerate}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#e4e6ec] bg-white px-3 py-1.5 text-xs font-medium text-[#414654] transition hover:border-[#bfc5d2] hover:text-[#111318] disabled:opacity-40"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${regenerating ? 'animate-spin' : ''}`} />
+            换一版
+          </button>
+        </div>
       </div>
 
       {/* ================= TAB 1：官网模拟窗口预览（画廊级呈现，彻底告别 Word 感） ================= */}

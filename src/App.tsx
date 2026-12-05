@@ -6,10 +6,14 @@ import {
   FileText,
   Layers,
   BookOpen,
+  FolderKanban,
+  Archive,
 } from 'lucide-react';
 import {
   AppSettings,
+  BrandMonitor,
   ContentTone,
+  DailyPushRecord,
   GeneratedAssets,
   PlatformKey,
   ProductInput,
@@ -28,8 +32,12 @@ import { SettingsModal } from './components/SettingsModal';
 import { StepIntake } from './components/StepIntake';
 import { StepAngles } from './components/StepAngles';
 import { StepAssets } from './components/StepAssets';
+import { BrandLibraryView } from './components/BrandLibraryView';
+import { PushHistoryView } from './components/PushHistoryView';
 
 const SETTINGS_STORAGE_KEY = 'promo_mvp_settings_v1';
+
+type MainView = 'studio' | 'brands' | 'pushes';
 
 const DEFAULT_INPUT: ProductInput = {
   ...SAMPLE_PRODUCTS[0].input,
@@ -45,9 +53,20 @@ const DEFAULT_SETTINGS: AppSettings = {
 };
 
 export function App() {
+  const [view, setView] = useState<MainView>('studio');
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [hasServerApiKey, setHasServerApiKey] = useState(false);
+  const [storageMode, setStorageMode] = useState<string>('local_json');
+
+  // 品牌托管库 & 官方推送历史库状态（Day 5）
+  const [brands, setBrands] = useState<BrandMonitor[]>([]);
+  const [activeBrandId, setActiveBrandId] = useState<string | null>(null);
+  const [pushes, setPushes] = useState<DailyPushRecord[]>([]);
+  const [savingBrand, setSavingBrand] = useState(false);
+  const [brandSavedFeedback, setBrandSavedFeedback] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+  const [archivedScore, setArchivedScore] = useState<number | null>(null);
 
   const [events, setEvents] = useState<RealWorldEvent[]>(FALLBACK_EVENTS);
   const [todayText, setTodayText] = useState<string>(() =>
@@ -87,6 +106,26 @@ export function App() {
     }
   }, [settings]);
 
+  const loadLibraryData = useCallback(async () => {
+    try {
+      const [bResp, pResp] = await Promise.all([fetch('/api/brands'), fetch('/api/pushes?limit=50')]);
+      if (bResp.ok) {
+        const bData = await bResp.json();
+        if (bData?.storageMode) setStorageMode(bData.storageMode);
+        if (Array.isArray(bData?.brands)) {
+          setBrands(bData.brands);
+          setActiveBrandId((prev) => prev || bData.brands[0]?.id || null);
+        }
+      }
+      if (pResp.ok) {
+        const pData = await pResp.json();
+        if (Array.isArray(pData?.pushes)) setPushes(pData.pushes);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
   const fetchRealWorldEvents = useCallback((queryText: string) => {
     const params = new URLSearchParams({ limit: '5' });
     if (queryText.trim()) params.set('q', queryText.slice(0, 300));
@@ -109,10 +148,12 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    loadLibraryData();
     fetchRealWorldEvents(`${DEFAULT_INPUT.productName} ${DEFAULT_INPUT.productDescription}`);
     fetch('/api/health')
       .then((r) => r.json())
       .then((data) => {
+        if (data?.storageMode) setStorageMode(data.storageMode);
         if (data?.hasServerApiKey) {
           setHasServerApiKey(true);
           setSettings((prev) => {
@@ -131,16 +172,179 @@ export function App() {
       .catch(() => {
         // ignore
       });
-  }, [fetchRealWorldEvents]);
+  }, [fetchRealWorldEvents, loadLibraryData]);
 
   const usingRealApi = !settings.demoMode && (Boolean(settings.apiKey.trim()) || hasServerApiKey);
+
+  // 保存当前输入为托管品牌
+  const handleSaveCurrentAsBrand = async () => {
+    if (!input.productDescription.trim()) return;
+    setSavingBrand(true);
+    setErrorMsg(null);
+    try {
+      const payload = {
+        brand_name: input.productName.trim() || '未命名品牌',
+        website_url: input.websiteUrl || '',
+        product_description: input.productDescription,
+        target_audience: input.targetAudience,
+        goal: input.goal,
+        tone,
+      };
+      const existing = brands.find(
+        (b) =>
+          b.id === activeBrandId &&
+          (b.brand_name === payload.brand_name || (payload.website_url && b.website_url === payload.website_url))
+      );
+      const resp = await fetch(existing ? `/api/brands/${existing.id}` : '/api/brands', {
+        method: existing ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data?.error || '保存托管品牌失败');
+      if (data?.brand?.id) setActiveBrandId(data.brand.id);
+      await loadLibraryData();
+      setBrandSavedFeedback(true);
+      setTimeout(() => setBrandSavedFeedback(false), 2000);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : '保存托管品牌失败');
+    } finally {
+      setSavingBrand(false);
+    }
+  };
+
+  const handleCreateBrand = async (payload: Partial<BrandMonitor>) => {
+    const resp = await fetch('/api/brands', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data?.error || '创建品牌失败');
+    if (data?.brand?.id) setActiveBrandId(data.brand.id);
+    await loadLibraryData();
+  };
+
+  const handleUpdateBrand = async (id: string, patch: Partial<BrandMonitor>) => {
+    const resp = await fetch(`/api/brands/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data?.error || '更新品牌失败');
+    await loadLibraryData();
+  };
+
+  const handleDeleteBrand = async (id: string) => {
+    const resp = await fetch(`/api/brands/${id}`, { method: 'DELETE' });
+    if (resp.ok) {
+      if (activeBrandId === id) setActiveBrandId(null);
+      await loadLibraryData();
+    }
+  };
+
+  const handleUseBrand = (b: BrandMonitor) => {
+    setActiveBrandId(b.id);
+    setInput((prev) => ({
+      ...prev,
+      websiteUrl: b.website_url,
+      productName: b.brand_name,
+      productDescription: b.product_description,
+      targetAudience: b.target_audience,
+      goal: b.goal || 'authority',
+    }));
+    setTone(b.tone || 'editorial');
+    fetchRealWorldEvents(`${b.brand_name} ${b.product_description}`);
+    setView('studio');
+    setStep(1);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // 归档当前生成的官方发布包至历史库
+  const handleArchivePush = async () => {
+    if (!assets) return;
+    setArchiving(true);
+    setErrorMsg(null);
+    try {
+      const selectedTitles = (insight?.angles || []).filter((a) => a.selected).map((a) => a.hookTitle);
+      const resp = await fetch('/api/pushes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          brand_id: activeBrandId,
+          brand_name: input.productName.trim() || '未命名品牌',
+          website_url: input.websiteUrl || '',
+          event_title: input.realWorldEvent?.shortLabel || '',
+          event_badge: input.realWorldEvent?.timingBadge || '',
+          angle_titles: selectedTitles,
+          assets,
+          model: lastUsage?.model || settings.textModel,
+          input_tokens: lastUsage?.inputTokens || 0,
+          output_tokens: lastUsage?.outputTokens || 0,
+          estimated_cost_rmb: lastUsage?.estimatedCostRmb || 0,
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data?.error || '归档失败');
+      setArchivedScore(data?.audit?.score ?? 100);
+      await loadLibraryData();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : '归档失败');
+    } finally {
+      setArchiving(false);
+    }
+  };
+
+  const handleOpenPush = (record: DailyPushRecord) => {
+    setInput((prev) => ({
+      ...prev,
+      productName: record.brand_name,
+      websiteUrl: record.website_url,
+      realWorldEvent: record.event_title
+        ? {
+            id: `archived-${record.id}`,
+            title: record.event_title,
+            shortLabel: record.event_title,
+            dateText: '',
+            timingBadge: record.event_badge || '历史节点',
+            category: '历史归档',
+          }
+        : prev.realWorldEvent,
+    }));
+    setAssets(record.assets);
+    setArchivedScore(record.audit_score);
+    setView('studio');
+    setStep(3);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleDeletePush = async (id: string) => {
+    const resp = await fetch(`/api/pushes/${id}`, { method: 'DELETE' });
+    if (resp.ok) await loadLibraryData();
+  };
 
   const handleAnalyze = async () => {
     setErrorMsg(null);
     setAnalyzing(true);
     setAiGeneratedImage(null);
+    setArchivedScore(null);
 
     try {
+      // 自动拉取该品牌近 14 天已发角度，实现 14 天去重
+      let avoidAngles: string[] = [];
+      if (activeBrandId) {
+        try {
+          const avResp = await fetch(`/api/brands/${activeBrandId}/avoid-angles`);
+          if (avResp.ok) {
+            const avData = await avResp.json();
+            if (Array.isArray(avData?.angles)) avoidAngles = avData.angles;
+          }
+        } catch {
+          // ignore
+        }
+      }
+
       if (!usingRealApi) {
         await new Promise((r) => setTimeout(r, 480));
         const demo = buildDemoInsight(input);
@@ -163,6 +367,7 @@ export function App() {
           targetAudience: input.targetAudience,
           goal: input.goal,
           realWorldEvent: input.realWorldEvent,
+          avoidAngles,
           budgetMode: input.budgetMode,
           model: settings.textModel,
           images: input.images.map((i) => ({ mimeType: i.mimeType, base64: i.base64 })),
@@ -200,6 +405,7 @@ export function App() {
 
     setErrorMsg(null);
     setGenerating(true);
+    setArchivedScore(null);
 
     try {
       if (!usingRealApi) {
@@ -290,7 +496,7 @@ export function App() {
 
   return (
     <div className="studio-canvas min-h-screen text-[#111318] lg:flex">
-      {/* 极简安静侧边栏（对标 igaoda.cn 浅冷灰 #f4f5f7 + 1px #e4e6ec） */}
+      {/* 极简安静侧边栏（对标 igaoda.cn #f4f5f7） */}
       <aside className="hidden w-[212px] shrink-0 flex-col justify-between border-r border-[#e4e6ec] bg-[#f4f5f7] px-3 py-4 lg:sticky lg:top-0 lg:flex lg:h-screen">
         <div>
           <div className="flex items-center gap-2.5 px-2 pb-5">
@@ -304,9 +510,12 @@ export function App() {
           <nav className="space-y-0.5">
             <button
               type="button"
-              onClick={() => setStep(1)}
+              onClick={() => {
+                setView('studio');
+                setStep(1);
+              }}
               className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13.5px] transition ${
-                step === 1
+                view === 'studio' && step === 1
                   ? 'bg-[#eaecef] font-medium text-[#111318]'
                   : 'text-[#414654] hover:bg-[#eaecef]/60 hover:text-[#111318]'
               }`}
@@ -318,9 +527,14 @@ export function App() {
             <button
               type="button"
               disabled={!insight}
-              onClick={() => insight && setStep(2)}
+              onClick={() => {
+                if (insight) {
+                  setView('studio');
+                  setStep(2);
+                }
+              }}
               className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-[13.5px] transition ${
-                step === 2
+                view === 'studio' && step === 2
                   ? 'bg-[#eaecef] font-medium text-[#111318]'
                   : insight
                     ? 'text-[#414654] hover:bg-[#eaecef]/60 hover:text-[#111318]'
@@ -337,9 +551,14 @@ export function App() {
             <button
               type="button"
               disabled={!assets}
-              onClick={() => assets && setStep(3)}
+              onClick={() => {
+                if (assets) {
+                  setView('studio');
+                  setStep(3);
+                }
+              }}
               className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-[13.5px] transition ${
-                step === 3
+                view === 'studio' && step === 3
                   ? 'bg-[#eaecef] font-medium text-[#111318]'
                   : assets
                     ? 'text-[#414654] hover:bg-[#eaecef]/60 hover:text-[#111318]'
@@ -354,16 +573,57 @@ export function App() {
             </button>
           </nav>
 
+          {/* Day 5：长期托管资产菜单 */}
+          <div className="mt-6">
+            <div className="mb-1.5 px-2.5 text-[11px] tracking-wider text-[#7d8394]">托管资产</div>
+            <div className="space-y-0.5">
+              <button
+                type="button"
+                onClick={() => setView('brands')}
+                className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-[13.5px] transition ${
+                  view === 'brands'
+                    ? 'bg-[#eaecef] font-medium text-[#111318]'
+                    : 'text-[#414654] hover:bg-[#eaecef]/60 hover:text-[#111318]'
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <FolderKanban className="h-3.5 w-3.5 text-[#5e6473]" />
+                  <span>品牌托管库</span>
+                </span>
+                <span className="text-xs text-[#7d8394] tabular-nums">{brands.length}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setView('pushes')}
+                className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-[13.5px] transition ${
+                  view === 'pushes'
+                    ? 'bg-[#eaecef] font-medium text-[#111318]'
+                    : 'text-[#414654] hover:bg-[#eaecef]/60 hover:text-[#111318]'
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Archive className="h-3.5 w-3.5 text-[#5e6473]" />
+                  <span>官方推送库</span>
+                </span>
+                <span className="text-xs text-[#7d8394] tabular-nums">{pushes.length}</span>
+              </button>
+            </div>
+          </div>
+
           {/* 当前品牌卡片 */}
-          <div className="mt-7 px-1">
-            <div className="mb-2 px-1.5 text-[11px] tracking-wider text-[#7d8394]">当前品牌</div>
-            <div className="rounded-lg border border-[#e4e6ec] bg-white px-3 py-2.5">
+          <div className="mt-6 px-1">
+            <button
+              type="button"
+              onClick={() => setView('brands')}
+              className="w-full rounded-lg border border-[#e4e6ec] bg-white px-3 py-2.5 text-left transition hover:border-[#bfc5d2]"
+            >
               <div className="flex items-center gap-2 text-[13px] font-medium text-[#111318]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#0d7654]" />
                 <span className="truncate">{input.productName || '未命名品牌'}</span>
               </div>
               <div className="mt-0.5 truncate text-[12px] text-[#5e6473]">{displayHost}</div>
-            </div>
+            </button>
           </div>
         </div>
 
@@ -393,14 +653,13 @@ export function App() {
 
       {/* 右侧极简画布主区 */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* 隐形级极轻顶部条（全部统一冷灰墨黑，零蓝字） */}
         <header className="sticky top-0 z-30 flex h-12 items-center justify-between px-5 sm:px-8">
           <div className="flex items-center gap-2.5">
             <div className="flex h-6 w-6 items-center justify-center rounded-md bg-[#111318] text-xs font-semibold text-white lg:hidden">
               推
             </div>
             <span className="text-[12.5px] text-[#5e6473] tabular-nums">{todayText}</span>
-            {input.realWorldEvent && (
+            {view === 'studio' && input.realWorldEvent && (
               <span className="rounded-full border border-[#e4e6ec] bg-white px-2.5 py-0.5 text-[12px] text-[#414654] tabular-nums">
                 {input.realWorldEvent.shortLabel} · {input.realWorldEvent.timingBadge}
               </span>
@@ -408,28 +667,47 @@ export function App() {
           </div>
 
           <div className="flex items-center gap-2">
-            {/* 极简圆点步骤指示器 */}
-            <div className="hidden items-center gap-1.5 rounded-full border border-[#e4e6ec] bg-white px-3 py-1.5 sm:flex">
-              {[1, 2, 3].map((n) => {
-                const enabled = n === 1 || (n === 2 && Boolean(insight)) || (n === 3 && Boolean(assets));
-                return (
-                  <button
-                    key={n}
-                    type="button"
-                    disabled={!enabled}
-                    onClick={() => enabled && setStep(n as 1 | 2 | 3)}
-                    className={`h-1.5 rounded-full transition-all ${
-                      step === n
-                        ? 'w-5 bg-[#111318]'
-                        : enabled
-                          ? 'w-1.5 bg-[#9ca3b5] hover:bg-[#111318]'
-                          : 'w-1.5 bg-[#e4e6ec]'
-                    }`}
-                    title={`第 ${n} 步`}
-                  />
-                );
-              })}
+            {/* 移动端快捷切换 */}
+            <div className="flex items-center gap-1 lg:hidden">
+              <button
+                type="button"
+                onClick={() => setView('brands')}
+                className="rounded-full border border-[#e4e6ec] bg-white px-2.5 py-1 text-[12px] text-[#414654]"
+              >
+                品牌({brands.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setView('pushes')}
+                className="rounded-full border border-[#e4e6ec] bg-white px-2.5 py-1 text-[12px] text-[#414654]"
+              >
+                历史({pushes.length})
+              </button>
             </div>
+
+            {view === 'studio' && (
+              <div className="hidden items-center gap-1.5 rounded-full border border-[#e4e6ec] bg-white px-3 py-1.5 sm:flex">
+                {[1, 2, 3].map((n) => {
+                  const enabled = n === 1 || (n === 2 && Boolean(insight)) || (n === 3 && Boolean(assets));
+                  return (
+                    <button
+                      key={n}
+                      type="button"
+                      disabled={!enabled}
+                      onClick={() => enabled && setStep(n as 1 | 2 | 3)}
+                      className={`h-1.5 rounded-full transition-all ${
+                        step === n
+                          ? 'w-5 bg-[#111318]'
+                          : enabled
+                            ? 'w-1.5 bg-[#9ca3b5] hover:bg-[#111318]'
+                            : 'w-1.5 bg-[#e4e6ec]'
+                      }`}
+                      title={`第 ${n} 步`}
+                    />
+                  );
+                })}
+              </div>
+            )}
 
             <button
               type="button"
@@ -444,28 +722,56 @@ export function App() {
 
         <main className="mx-auto flex w-full max-w-[1080px] flex-1 flex-col px-5 pb-12 sm:px-8">
           {errorMsg && (
-            <div className="mx-auto mb-5 flex w-full max-w-2xl items-center gap-2.5 rounded-xl border border-red-200 bg-white px-4 py-2.5 text-xs text-red-700 shadow-xs">
-              <AlertCircle className="h-4 w-4 shrink-0 text-red-500" />
+            <div className="mx-auto mb-5 flex w-full max-w-2xl items-center gap-2.5 rounded-xl border border-red-200 bg-white px-4 py-2.5 text-xs text-[#c92a3e] shadow-xs">
+              <AlertCircle className="h-4 w-4 shrink-0" />
               <span className="flex-1">{errorMsg}</span>
-              <button type="button" onClick={() => setErrorMsg(null)} className="font-semibold hover:underline">
+              <button type="button" onClick={() => setErrorMsg(null)} className="font-medium hover:underline">
                 关闭
               </button>
             </div>
           )}
 
-          {step === 1 && (
+          {view === 'brands' && (
+            <BrandLibraryView
+              brands={brands}
+              activeBrandId={activeBrandId}
+              storageMode={storageMode}
+              onUseBrand={handleUseBrand}
+              onCreateBrand={handleCreateBrand}
+              onUpdateBrand={handleUpdateBrand}
+              onDeleteBrand={handleDeleteBrand}
+            />
+          )}
+
+          {view === 'pushes' && (
+            <PushHistoryView
+              pushes={pushes}
+              brands={brands}
+              onOpenPush={handleOpenPush}
+              onDeletePush={handleDeletePush}
+              onGoCreate={() => {
+                setView('studio');
+                setStep(1);
+              }}
+            />
+          )}
+
+          {view === 'studio' && step === 1 && (
             <StepIntake
               value={input}
               events={events}
               todayText={todayText}
               onChange={setInput}
               onRefreshEvents={fetchRealWorldEvents}
+              onSaveAsBrand={handleSaveCurrentAsBrand}
+              savingBrand={savingBrand}
+              brandSavedFeedback={brandSavedFeedback}
               onAnalyze={handleAnalyze}
               loading={analyzing}
             />
           )}
 
-          {step === 2 && insight && (
+          {view === 'studio' && step === 2 && insight && (
             <StepAngles
               insight={insight}
               realWorldEvent={input.realWorldEvent}
@@ -480,7 +786,7 @@ export function App() {
             />
           )}
 
-          {step === 3 && assets && (
+          {view === 'studio' && step === 3 && assets && (
             <StepAssets
               productName={input.productName}
               websiteUrl={input.websiteUrl}
@@ -498,6 +804,9 @@ export function App() {
               onBackToAngles={() => setStep(2)}
               onRegenerate={handleGenerateAssets}
               regenerating={generating}
+              onArchivePush={handleArchivePush}
+              archiving={archiving}
+              archivedScore={archivedScore}
             />
           )}
         </main>

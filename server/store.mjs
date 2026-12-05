@@ -1,0 +1,356 @@
+import fs from 'fs';
+import path from 'path';
+import crypto from 'crypto';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const LOCAL_DB_PATH = path.join(__dirname, 'data', 'flowpilot-db.json');
+
+const SUPABASE_URL = (process.env.SUPABASE_URL || '').trim().replace(/\/$/, '');
+const SUPABASE_SERVICE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+const USE_SUPABASE = Boolean(SUPABASE_URL && SUPABASE_SERVICE_KEY);
+
+// 本地开发默认工作空间用户（Day 6 接入 Supabase Auth 后自动替换为真实 JWT user.id）
+const DEFAULT_USER_ID = '00000000-0000-4000-8000-000000000001';
+
+export function getStorageMode() {
+  return USE_SUPABASE ? 'supabase' : 'local_json';
+}
+
+function createInitialLocalDb() {
+  const now = new Date();
+  const expires = new Date(now.getTime() + 30 * 86_400_000).toISOString();
+  const seedBrandId = '11111111-1111-4111-8111-111111111101';
+  const nowIso = now.toISOString();
+  return {
+    profiles: [
+      {
+        id: DEFAULT_USER_ID,
+        email: 'founder@flowpilot.local',
+        display_name: '默认主理人（本地工作区）',
+        plan_tier: 'personal',
+        max_brands: 10,
+        plan_expires_at: expires,
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+    ],
+    brand_monitors: [
+      {
+        id: seedBrandId,
+        user_id: DEFAULT_USER_ID,
+        brand_name: '稿达',
+        website_url: 'https://igaoda.cn',
+        product_description:
+          '可溯源的 AI 文稿写作平台：引用逐条对应文献原文，统计结果来自真实计算，未通过核验不予交付。覆盖讲话稿、公文、开题报告、文献综述与学术研究材料。',
+        target_audience: '高校研究生与毕业生、科研人员、政企文稿撰写团队',
+        goal: 'authority',
+        tone: 'editorial',
+        last_content_hash: '767ed5ca6c1d23a7',
+        push_enabled: true,
+        push_hour: 9,
+        webhook_url: '',
+        notify_email: '',
+        last_pushed_at: null,
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+    ],
+    daily_pushes: [],
+    usage_logs: [],
+    redeem_codes: [],
+  };
+}
+
+function readLocalDb() {
+  if (!fs.existsSync(LOCAL_DB_PATH)) {
+    fs.mkdirSync(path.dirname(LOCAL_DB_PATH), { recursive: true });
+    const init = createInitialLocalDb();
+    fs.writeFileSync(LOCAL_DB_PATH, JSON.stringify(init, null, 2), 'utf-8');
+    return init;
+  }
+  try {
+    return JSON.parse(fs.readFileSync(LOCAL_DB_PATH, 'utf-8'));
+  } catch {
+    const init = createInitialLocalDb();
+    fs.writeFileSync(LOCAL_DB_PATH, JSON.stringify(init, null, 2), 'utf-8');
+    return init;
+  }
+}
+
+function writeLocalDb(db) {
+  fs.mkdirSync(path.dirname(LOCAL_DB_PATH), { recursive: true });
+  fs.writeFileSync(LOCAL_DB_PATH, JSON.stringify(db, null, 2), 'utf-8');
+}
+
+async function sbFetch(restPath, { method = 'GET', body, prefer } = {}) {
+  const headers = {
+    apikey: SUPABASE_SERVICE_KEY,
+    Authorization: `Bearer ${SUPABASE_SERVICE_KEY}`,
+    'Content-Type': 'application/json',
+  };
+  if (prefer) headers.Prefer = prefer;
+  const resp = await fetch(`${SUPABASE_URL}/rest/v1/${restPath}`, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const text = await resp.text();
+  if (!resp.ok) {
+    throw new Error(`Supabase ${method} ${restPath} 失败 (${resp.status}): ${text}`);
+  }
+  return text ? JSON.parse(text) : null;
+}
+
+/**
+ * 列出品牌托管库（附带近 14 天已发条数统计）
+ */
+export async function listBrands(userId = DEFAULT_USER_ID) {
+  const sinceIso = new Date(Date.now() - 14 * 86_400_000).toISOString();
+
+  if (USE_SUPABASE) {
+    const [brands, recentPushes] = await Promise.all([
+      sbFetch(`brand_monitors?user_id=eq.${userId}&order=updated_at.desc`),
+      sbFetch(`daily_pushes?user_id=eq.${userId}&created_at=gte.${encodeURIComponent(sinceIso)}&select=id,brand_id,angle_titles,created_at`),
+    ]);
+    return (brands || []).map((b) => {
+      const matched = (recentPushes || []).filter((p) => p.brand_id === b.id);
+      const recentAngleCount = matched.reduce(
+        (acc, p) => acc + (Array.isArray(p.angle_titles) ? p.angle_titles.length : 0),
+        0
+      );
+      return { ...b, recent_push_count_14d: matched.length, recent_angle_count_14d: recentAngleCount };
+    });
+  }
+
+  const db = readLocalDb();
+  const sinceMs = Date.parse(sinceIso);
+  return db.brand_monitors
+    .filter((b) => b.user_id === userId)
+    .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
+    .map((b) => {
+      const matched = db.daily_pushes.filter(
+        (p) => p.brand_id === b.id && Date.parse(p.created_at) >= sinceMs
+      );
+      const recentAngleCount = matched.reduce(
+        (acc, p) => acc + (Array.isArray(p.angle_titles) ? p.angle_titles.length : 0),
+        0
+      );
+      return { ...b, recent_push_count_14d: matched.length, recent_angle_count_14d: recentAngleCount };
+    });
+}
+
+export async function createBrand(payload, userId = DEFAULT_USER_ID) {
+  const nowIso = new Date().toISOString();
+  const row = {
+    id: crypto.randomUUID(),
+    user_id: userId,
+    brand_name: String(payload.brand_name || '').trim(),
+    website_url: String(payload.website_url || '').trim(),
+    product_description: String(payload.product_description || '').trim(),
+    target_audience: String(payload.target_audience || '').trim(),
+    goal: payload.goal || 'authority',
+    tone: payload.tone || 'editorial',
+    last_content_hash: String(payload.last_content_hash || ''),
+    push_enabled: payload.push_enabled !== false,
+    push_hour: Number.isFinite(Number(payload.push_hour)) ? Math.min(23, Math.max(0, Number(payload.push_hour))) : 9,
+    webhook_url: String(payload.webhook_url || '').trim(),
+    notify_email: String(payload.notify_email || '').trim(),
+    last_pushed_at: null,
+    created_at: nowIso,
+    updated_at: nowIso,
+  };
+
+  if (USE_SUPABASE) {
+    const res = await sbFetch('brand_monitors', {
+      method: 'POST',
+      body: row,
+      prefer: 'return=representation',
+    });
+    return Array.isArray(res) ? res[0] : row;
+  }
+
+  const db = readLocalDb();
+  db.brand_monitors.unshift(row);
+  writeLocalDb(db);
+  return { ...row, recent_push_count_14d: 0, recent_angle_count_14d: 0 };
+}
+
+export async function updateBrand(id, patch, userId = DEFAULT_USER_ID) {
+  const allowed = [
+    'brand_name',
+    'website_url',
+    'product_description',
+    'target_audience',
+    'goal',
+    'tone',
+    'last_content_hash',
+    'push_enabled',
+    'push_hour',
+    'webhook_url',
+    'notify_email',
+    'last_pushed_at',
+  ];
+  const clean = { updated_at: new Date().toISOString() };
+  for (const key of allowed) {
+    if (patch[key] !== undefined) clean[key] = patch[key];
+  }
+
+  if (USE_SUPABASE) {
+    const res = await sbFetch(`brand_monitors?id=eq.${id}&user_id=eq.${userId}`, {
+      method: 'PATCH',
+      body: clean,
+      prefer: 'return=representation',
+    });
+    return Array.isArray(res) ? res[0] || null : null;
+  }
+
+  const db = readLocalDb();
+  const idx = db.brand_monitors.findIndex((b) => b.id === id && b.user_id === userId);
+  if (idx === -1) return null;
+  db.brand_monitors[idx] = { ...db.brand_monitors[idx], ...clean };
+  writeLocalDb(db);
+  return db.brand_monitors[idx];
+}
+
+export async function deleteBrand(id, userId = DEFAULT_USER_ID) {
+  if (USE_SUPABASE) {
+    await sbFetch(`brand_monitors?id=eq.${id}&user_id=eq.${userId}`, { method: 'DELETE' });
+    return true;
+  }
+  const db = readLocalDb();
+  const before = db.brand_monitors.length;
+  db.brand_monitors = db.brand_monitors.filter((b) => !(b.id === id && b.user_id === userId));
+  writeLocalDb(db);
+  return db.brand_monitors.length < before;
+}
+
+/**
+ * 获取某品牌过去 14 天内已用过的官方选题标题列表（核心防重复机制）
+ */
+export async function getRecentAvoidAngles(brandId, days = 14, userId = DEFAULT_USER_ID) {
+  if (!brandId) return [];
+  const sinceIso = new Date(Date.now() - days * 86_400_000).toISOString();
+
+  let rows = [];
+  if (USE_SUPABASE) {
+    rows =
+      (await sbFetch(
+        `daily_pushes?user_id=eq.${userId}&brand_id=eq.${brandId}&created_at=gte.${encodeURIComponent(sinceIso)}&select=angle_titles&order=created_at.desc&limit=20`
+      )) || [];
+  } else {
+    const db = readLocalDb();
+    const sinceMs = Date.parse(sinceIso);
+    rows = db.daily_pushes
+      .filter((p) => p.user_id === userId && p.brand_id === brandId && Date.parse(p.created_at) >= sinceMs)
+      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+      .slice(0, 20);
+  }
+
+  const unique = [];
+  const seen = new Set();
+  for (const r of rows) {
+    for (const title of r.angle_titles || []) {
+      const t = String(title || '').trim();
+      if (t && !seen.has(t)) {
+        seen.add(t);
+        unique.push(t);
+      }
+    }
+  }
+  return unique.slice(0, 14);
+}
+
+export async function listPushes({ brandId = '', limit = 30, userId = DEFAULT_USER_ID } = {}) {
+  if (USE_SUPABASE) {
+    const filter = brandId ? `&brand_id=eq.${brandId}` : '';
+    return (
+      (await sbFetch(`daily_pushes?user_id=eq.${userId}${filter}&order=created_at.desc&limit=${limit}`)) || []
+    );
+  }
+
+  const db = readLocalDb();
+  return db.daily_pushes
+    .filter((p) => p.user_id === userId && (!brandId || p.brand_id === brandId))
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+    .slice(0, limit);
+}
+
+export async function createPushRecord(payload, userId = DEFAULT_USER_ID) {
+  const nowIso = new Date().toISOString();
+  const row = {
+    id: crypto.randomUUID(),
+    user_id: userId,
+    brand_id: payload.brand_id || null,
+    brand_name: String(payload.brand_name || '未命名品牌').trim(),
+    website_url: String(payload.website_url || '').trim(),
+    event_title: String(payload.event_title || '').trim(),
+    event_badge: String(payload.event_badge || '').trim(),
+    angle_titles: Array.isArray(payload.angle_titles) ? payload.angle_titles.map(String) : [],
+    assets: payload.assets,
+    audit_score: Number(payload.audit_score ?? 100),
+    push_status: payload.push_status || 'saved',
+    push_channels: Array.isArray(payload.push_channels) ? payload.push_channels : ['library'],
+    created_at: nowIso,
+  };
+
+  if (USE_SUPABASE) {
+    const res = await sbFetch('daily_pushes', {
+      method: 'POST',
+      body: row,
+      prefer: 'return=representation',
+    });
+    if (row.brand_id) {
+      await updateBrand(row.brand_id, { last_pushed_at: nowIso }, userId).catch(() => {});
+    }
+    return Array.isArray(res) ? res[0] : row;
+  }
+
+  const db = readLocalDb();
+  db.daily_pushes.unshift(row);
+  if (row.brand_id) {
+    const b = db.brand_monitors.find((item) => item.id === row.brand_id && item.user_id === userId);
+    if (b) {
+      b.last_pushed_at = nowIso;
+      b.updated_at = nowIso;
+    }
+  }
+  writeLocalDb(db);
+  return row;
+}
+
+export async function deletePushRecord(id, userId = DEFAULT_USER_ID) {
+  if (USE_SUPABASE) {
+    await sbFetch(`daily_pushes?id=eq.${id}&user_id=eq.${userId}`, { method: 'DELETE' });
+    return true;
+  }
+  const db = readLocalDb();
+  const before = db.daily_pushes.length;
+  db.daily_pushes = db.daily_pushes.filter((p) => !(p.id === id && p.user_id === userId));
+  writeLocalDb(db);
+  return db.daily_pushes.length < before;
+}
+
+export async function recordUsageLog(entry, userId = DEFAULT_USER_ID) {
+  const row = {
+    id: crypto.randomUUID(),
+    user_id: userId,
+    brand_id: entry.brand_id || null,
+    action: String(entry.action || 'generate'),
+    model: String(entry.model || ''),
+    input_tokens: Number(entry.input_tokens || 0),
+    output_tokens: Number(entry.output_tokens || 0),
+    estimated_cost_rmb: Number(entry.estimated_cost_rmb || 0),
+    created_at: new Date().toISOString(),
+  };
+
+  if (USE_SUPABASE) {
+    await sbFetch('usage_logs', { method: 'POST', body: row }).catch(() => {});
+    return;
+  }
+  const db = readLocalDb();
+  db.usage_logs.unshift(row);
+  if (db.usage_logs.length > 500) db.usage_logs.length = 500;
+  writeLocalDb(db);
+}

@@ -8,6 +8,7 @@ import {
   X,
   Check,
   AlertTriangle,
+  BookmarkPlus,
 } from 'lucide-react';
 import {
   FetchedWebsiteSnapshot,
@@ -24,6 +25,9 @@ interface StepIntakeProps {
   todayText: string;
   onChange: (next: ProductInput) => void;
   onRefreshEvents: (queryText: string) => void;
+  onSaveAsBrand: () => Promise<void>;
+  savingBrand: boolean;
+  brandSavedFeedback: boolean;
   onAnalyze: () => void;
   loading: boolean;
 }
@@ -41,6 +45,9 @@ export const StepIntake: React.FC<StepIntakeProps> = ({
   todayText,
   onChange,
   onRefreshEvents,
+  onSaveAsBrand,
+  savingBrand,
+  brandSavedFeedback,
   onAnalyze,
   loading,
 }) => {
@@ -381,6 +388,25 @@ export const StepIntake: React.FC<StepIntakeProps> = ({
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
               <span>选项</span>
+            </button>
+            <button
+              type="button"
+              disabled={savingBrand || !value.productDescription.trim()}
+              onClick={onSaveAsBrand}
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12.5px] text-[#5e6473] transition hover:bg-[#eaecef] hover:text-[#111318] disabled:opacity-40"
+              title="将当前产品保存到品牌托管库"
+            >
+              {brandSavedFeedback ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-[#0d7654]" />
+                  <span className="text-[#0d7654]">已托管</span>
+                </>
+              ) : (
+                <>
+                  <BookmarkPlus className="h-3.5 w-3.5" />
+                  <span>{savingBrand ? '保存中…' : '保存托管'}</span>
+                </>
+              )}
             </button>
           </div>
 

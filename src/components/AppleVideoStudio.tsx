@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Film,
   Download,
@@ -43,6 +43,12 @@ export const AppleVideoStudio: React.FC<AppleVideoStudioProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [video, setVideo] = useState<RenderedAppleVideo | null>(null);
   const [showSample, setShowSample] = useState(false);
+
+  // 当用户切换了宣传主题或重新生成物料时，自动同步刷新短片分镜内容
+  useEffect(() => {
+    setBp(initialBlueprint);
+    setVideo(null);
+  }, [initialBlueprint]);
 
   const updateSpec = (idx: number, field: 'big' | 'unit' | 'title' | 'sub', val: string) => {
     const nextSpecs = bp.specs.map((s, i) => (i === idx ? { ...s, [field]: val } : s));

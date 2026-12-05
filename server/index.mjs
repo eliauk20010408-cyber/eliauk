@@ -23,6 +23,7 @@ import {
   findProfileById,
   createProfileAccount,
   listBrands,
+  getBrandById,
   createBrand,
   updateBrand,
   deleteBrand,
@@ -31,6 +32,9 @@ import {
   createPushRecord,
   deletePushRecord,
   recordUsageLog,
+  createRedeemCodesBatch,
+  redeemCodeForUser,
+  getAdminOverviewStats,
 } from './store.mjs';
 import {
   hashPassword,
@@ -41,6 +45,7 @@ import {
   getSubscriptionStatus,
 } from './auth.mjs';
 import { createRateLimiter } from './rateLimit.mjs';
+import { runBrandDailyDispatch, startDailyPushScheduler } from './scheduler.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -300,6 +305,81 @@ app.get('/api/brands/:id/avoid-angles', async (req, res) => {
     res.json({ angles });
   } catch (err) {
     res.status(500).json({ error: `读取去重记忆失败：${err?.message || String(err)}` });
+  }
+});
+
+// Day 7 新增：单品牌「立即执行一次自动抓官网 + 节点去重 + 质检 + 入库 + 双通道推送」
+app.post('/api/brands/:id/dispatch-now', aiLimiter, requireActiveSubscriptionIfLoggedIn, async (req, res) => {
+  try {
+    const brand = await getBrandById(req.params.id, req.workspaceUserId);
+    if (!brand) return res.status(404).json({ error: '未找到该托管品牌' });
+    const result = await runBrandDailyDispatch(brand, {
+      apiKeyOverride: getApiKey(req),
+      model: String(req.body?.model || ''),
+    });
+    if (result.skipped) {
+      return res.status(402).json({ error: result.message, code: result.reason });
+    }
+    res.json({ result });
+  } catch (err) {
+    res.status(500).json({ error: `立即推送失败：${err?.message || String(err)}` });
+  }
+});
+
+// ================= Day 7 新增：订阅兑换码核销 & 管理员运营发码台 =================
+app.post('/api/billing/redeem', authLimiter, async (req, res) => {
+  try {
+    if (!req.authUser) {
+      return res.status(401).json({ error: '请先登录账号后再核销订阅兑换码' });
+    }
+    const code = String(req.body?.code || '').trim();
+    const { profile, codeRecord } = await redeemCodeForUser(code, req.authUser.id);
+    res.json({
+      ok: true,
+      user: sanitizeProfile(profile),
+      subscription: getSubscriptionStatus(profile),
+      redeemed: {
+        code: codeRecord.code,
+        planTier: codeRecord.plan_tier,
+        durationDays: codeRecord.duration_days,
+      },
+    });
+  } catch (err) {
+    const msg = err?.message || String(err);
+    const isBadInput = msg.includes('不存在') || msg.includes('已被使用') || msg.includes('请输入');
+    res.status(isBadInput ? 400 : 500).json({ error: msg });
+  }
+});
+
+function requireAdminSecret(req, res, next) {
+  const configured = (process.env.ADMIN_SECRET || '').trim();
+  const expected = configured || (process.env.NODE_ENV === 'production' ? '' : 'flowpilot-admin');
+  if (!expected) {
+    return res.status(503).json({ error: '生产环境尚未配置 ADMIN_SECRET，管理接口已自动锁定。' });
+  }
+  const provided = String(req.headers['x-admin-secret'] || '').trim();
+  if (!provided || provided !== expected) {
+    return res.status(403).json({ error: '管理员口令不正确' });
+  }
+  next();
+}
+
+app.get('/api/admin/overview', requireAdminSecret, async (req, res) => {
+  try {
+    const overview = await getAdminOverviewStats();
+    res.json(overview);
+  } catch (err) {
+    res.status(500).json({ error: `读取运营数据失败：${err?.message || String(err)}` });
+  }
+});
+
+app.post('/api/admin/codes', requireAdminSecret, async (req, res) => {
+  try {
+    const { planTier = 'personal', durationDays = 30, count = 5, note = '' } = req.body || {};
+    const codes = await createRedeemCodesBatch({ planTier, durationDays, count, note });
+    res.status(201).json({ codes });
+  } catch (err) {
+    res.status(500).json({ error: `生成兑换码失败：${err?.message || String(err)}` });
   }
 });
 
@@ -876,4 +956,6 @@ if (fs.existsSync(distDir)) {
 
 app.listen(PORT, () => {
   console.log(`✅ 推流官 FlowPilot 后端服务已启动: http://localhost:${PORT}`);
+  startDailyPushScheduler();
+  console.log(`⏰ 每日定时推流调度器已就绪（每小时整点自动巡检已启用的托管品牌）`);
 });

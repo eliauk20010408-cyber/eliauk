@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Plus, ArrowUpRight, SlidersHorizontal, Trash2, X, Globe, Clock, ArrowLeft } from 'lucide-react';
+import { Plus, ArrowUpRight, SlidersHorizontal, Trash2, X, Globe, Clock, ArrowLeft, Send } from 'lucide-react';
 import { BrandMonitor } from '../types';
 
 interface BrandLibraryViewProps {
@@ -11,6 +11,13 @@ interface BrandLibraryViewProps {
   onCreateBrand: (payload: Partial<BrandMonitor>) => Promise<void>;
   onUpdateBrand: (id: string, patch: Partial<BrandMonitor>) => Promise<void>;
   onDeleteBrand: (id: string) => Promise<void>;
+  onDispatchBrandNow: (id: string) => Promise<{
+    brandName: string;
+    matchedEvent: string;
+    avoidedCount: number;
+    auditScore: number;
+    channels: string[];
+  }>;
 }
 
 const EMPTY_FORM = {
@@ -33,12 +40,31 @@ export const BrandLibraryView: React.FC<BrandLibraryViewProps> = ({
   onCreateBrand,
   onUpdateBrand,
   onDeleteBrand,
+  onDispatchBrandNow,
 }) => {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [dispatchingId, setDispatchingId] = useState<string | null>(null);
+  const [dispatchNotice, setDispatchNotice] = useState<string | null>(null);
+
+  const handleDispatchNow = async (brandId: string) => {
+    if (dispatchingId) return;
+    setDispatchingId(brandId);
+    setDispatchNotice(null);
+    try {
+      const res = await onDispatchBrandNow(brandId);
+      setDispatchNotice(
+        `已完成「${res.brandName}」自动推流：节点 ${res.matchedEvent} · 避开近 14 天 ${res.avoidedCount} 条历史 · 质检 ${res.auditScore} 分 · 已送达 [${res.channels.join(' / ')}]`
+      );
+    } catch (err) {
+      setDispatchNotice(`推送提示：${err instanceof Error ? err.message : '执行失败'}`);
+    } finally {
+      setDispatchingId(null);
+    }
+  };
 
   const openCreate = () => {
     setEditingId(null);
@@ -111,6 +137,19 @@ export const BrandLibraryView: React.FC<BrandLibraryViewProps> = ({
           托管新品牌
         </button>
       </div>
+
+      {dispatchNotice && (
+        <div className="mb-5 flex items-center justify-between gap-3 rounded-xl border border-[#e4e6ec] bg-white px-4 py-3 text-[12.5px] text-[#111318] shadow-2xs">
+          <span>{dispatchNotice}</span>
+          <button
+            type="button"
+            onClick={() => setDispatchNotice(null)}
+            className="text-[#7d8394] hover:text-[#111318]"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {brands.length === 0 ? (
         <div className="studio-surface rounded-2xl py-16 text-center">
@@ -200,14 +239,25 @@ export const BrandLibraryView: React.FC<BrandLibraryViewProps> = ({
                     </button>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => onUseBrand(b)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#111318] px-3 py-1.5 text-[12px] font-medium text-white transition hover:bg-[#2a2e38]"
-                  >
-                    载入工作台
-                    <ArrowUpRight className="h-3.5 w-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={dispatchingId === b.id}
+                      onClick={() => handleDispatchNow(b.id)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#e4e6ec] bg-white px-2.5 py-1.5 text-[12px] font-medium text-[#111318] transition hover:border-[#111318] disabled:opacity-40"
+                    >
+                      <Send className="h-3 w-3" />
+                      {dispatchingId === b.id ? '推送中…' : '立即推一次'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onUseBrand(b)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#111318] px-3 py-1.5 text-[12px] font-medium text-white transition hover:bg-[#2a2e38]"
+                    >
+                      载入
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
               </div>
             );

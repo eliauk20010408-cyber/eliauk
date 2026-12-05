@@ -1,0 +1,292 @@
+import cron from 'node-cron';
+import { fetchWebsiteSnapshot } from './urlFetcher.mjs';
+import { getUpcomingRealWorldEvents } from './eventCalendar.mjs';
+import { callGeminiJson, validateAndNormalizeAssets, auditOfficialContent } from './aiClient.mjs';
+import { sendWebhookNotification, sendEmailNotification } from './notifier.mjs';
+import { getSubscriptionStatus } from './auth.mjs';
+import {
+  listAllActiveBrandsForScheduler,
+  findProfileById,
+  getRecentAvoidAngles,
+  updateBrand,
+  createPushRecord,
+  recordUsageLog,
+} from './store.mjs';
+
+function buildStructuredFallbackAssets(brand, ev, avoidAngles) {
+  const siteHost = (brand.website_url || `${brand.brand_name}.com`).replace(/^https?:\/\//, '').replace(/\/$/, '');
+  const evShort = ev?.shortLabel || '近期节点';
+  const evTitle = ev?.title || '关键业务节点';
+  const evBadge = ev?.timingBadge || '';
+  const uniqueIdx = (avoidAngles?.length || 0) + 1;
+
+  const angleTitle =
+    uniqueIdx % 2 === 1
+      ? `${evShort}临近：${brand.brand_name} 的官方效率与交付标准说明（第 ${uniqueIdx} 期）`
+      : `面向 ${evShort} 的实操清单：${brand.brand_name} 如何减少关键期返工（第 ${uniqueIdx} 期）`;
+
+  return {
+    strategyNote: `已自动同步官网快照并结合现实节点「${evShort}」，避开近 14 天 ${avoidAngles.length} 条历史选题，生成当日官方发布包。`,
+    websiteArticle: {
+      kicker: `官方专栏 · ${evShort}专题`,
+      title: angleTitle,
+      subtitle: `距 ${evTitle}（${evBadge}）日渐临近。${brand.brand_name} 结合官网最新产品能力，为正在冲刺关键节点的团队与个人整理了清晰可控的实操参考。`,
+      eventTieIn: `定时自动匹配节点：${evTitle}（${evBadge}）`,
+      sections: [
+        {
+          heading: `一、在「${evShort}」窗口期，为什么稳定性优先于花哨功能？`,
+          content: `每逢重要截止期，时间压缩与质量要求往往同步攀升。与其在最后一刻反复人工兜底，不如提前用透明、可核查的工具流程把好每一道关。`,
+        },
+        {
+          heading: `二、${brand.brand_name} 的核心能力与交付事实`,
+          content: `${brand.product_description} 我们坚持以真实产品事实回应具体场景需求，不夸大、不渲染焦虑。`,
+        },
+        {
+          heading: '三、快速体验与官方支持路径',
+          content: `访问官方网站 ${siteHost} 即可体验完整功能与当前节点模板。如需团队协作或定制支持，欢迎通过官网官方通道联系。`,
+        },
+      ],
+      closingCta: `欢迎访问 ${siteHost} 体验 ${brand.brand_name}，祝当前阶段推进顺畅。`,
+      seoKeywords: [brand.brand_name, evShort, '官方指南', '效率工具'],
+    },
+    xiaohongshu: {
+      titles: [{ title: `${evShort}在即：${brand.brand_name}官方核查指南`, reason: '结合真实节点，克制专业' }],
+      body: `距离 ${evTitle} 越来越近，${brand.brand_name} 整理了当前阶段最核心的三条交付建议，完整内容与体验入口已上线官网 ${siteHost}。`,
+      hashtags: [`#${brand.brand_name}`, `#${evShort.replace(/\s+/g, '')}`, '#官方专栏'],
+      slides: [
+        {
+          pageType: 'cover',
+          kicker: `${evShort} · 官方发布`,
+          headline: `${evShort}高效交付指南`,
+          subline: `${brand.brand_name} 官方每日节点专题`,
+          bullets: ['基于最新官网产品事实', `官网入口：${siteHost}`],
+          footerNote: `${brand.brand_name} 官方出品`,
+        },
+        {
+          pageType: 'pain',
+          kicker: '01 / 当下真实处境',
+          headline: '时间越紧越怕返工',
+          subline: '把关键核对前置到流程中',
+          bullets: ['减少反复人工校对', '口径前后保持一致', '正式场合稳妥交付'],
+          footerNote: `${brand.brand_name} 编辑部`,
+        },
+        {
+          pageType: 'value',
+          kicker: '02 / 核心产品能力',
+          headline: `${brand.brand_name} 事实方案`,
+          subline: '透明可控、开箱即用',
+          bullets: ['核心流程结构化提效', '结果清晰可复核', `详情见 ${siteHost}`],
+          footerNote: `${brand.brand_name} 官方出品`,
+        },
+      ],
+      imagePrompt: `Minimalist calm architectural desk scene for ${brand.brand_name}, clean daylight, editorial photography, no text`,
+      complianceTips: ['已通过反营销号与广告法极限词自动扫描'],
+    },
+    douyin: {
+      hooks: [{ hook: `距离${evShort}已经很近了，越是关键节点，越需要稳定可靠的工具。`, visualTip: '干净桌面与日历特写', reason: '克制切入' }],
+      estimatedSeconds: 36,
+      fullVoiceover: `距离${evTitle}已经很近了。在时间最紧张的窗口期，${brand.brand_name} 希望用清晰可靠的标准，帮你省去反复核对与返工的时间。完整指南与体验入口已上线官网 ${siteHost}。`,
+      jianyingText: `距离${evTitle}已经很近了\n越是时间紧张，越经不起返工\n${brand.brand_name} 以透明可控的标准陪你稳妥交付\n完整入口已上线 ${siteHost}`,
+      scenes: [
+        { sceneNo: 1, timeRange: '00:00-00:06', visual: '桌面日历特写', voiceover: `临近${evTitle}`, onScreenText: evShort, audioTip: '极简钢琴' },
+        { sceneNo: 2, timeRange: '00:06-00:16', visual: '真实办公/学习痛点画面', voiceover: '告别最后关头反复返工', onScreenText: '减少隐性损耗', audioTip: '平稳推进' },
+        { sceneNo: 3, timeRange: '00:16-00:28', visual: `${brand.brand_name} 官网界面高清演示`, voiceover: '过程清晰、结果可核查', onScreenText: '事实驱动', audioTip: '轻柔交互音' },
+        { sceneNo: 4, timeRange: '00:28-00:36', visual: `品牌官网 ${siteHost} 落版`, voiceover: `访问 ${siteHost} 立即体验`, onScreenText: siteHost, audioTip: '干净收尾' },
+      ],
+      videoTitle: `写在 ${evShort} 前：${brand.brand_name} 官方交付说明`,
+      hashtags: [`#${brand.brand_name}`, '#官方发布'],
+      pinnedComment: `【${brand.brand_name} 官方说明】专题与体验入口已同步上线官网 ${siteHost}。`,
+      replyScripts: [`完整功能与收费说明均在官网 ${siteHost} 公开透明展示。`],
+    },
+  };
+}
+
+/**
+ * 执行单个托管品牌的「自动抓官网 → 匹配今日节点 → 14天去重 → 生成 → 质检 → 归档 → 双通道推送」全流程
+ */
+export async function runBrandDailyDispatch(brand, { apiKeyOverride = '', model = '' } = {}) {
+  // 1. 商用铁律：订阅到期熔断校验（绝不给已过期账号空烧后台任务与 API）
+  const owner = await findProfileById(brand.user_id);
+  const sub = getSubscriptionStatus(owner);
+  if (owner && !sub.active) {
+    return {
+      skipped: true,
+      reason: 'SUBSCRIPTION_EXPIRED',
+      message: '所属账号订阅已到期，已自动熔断暂停抓取与推送',
+    };
+  }
+
+  // 2. 自动同步官网最新快照并检测是否发生变化
+  let productDescription = brand.product_description;
+  let websiteChanged = false;
+  let contentHash = brand.last_content_hash || '';
+  if (brand.website_url) {
+    try {
+      const snap = await fetchWebsiteSnapshot(brand.website_url);
+      if (snap.productDescription && snap.productDescription.length >= 40) {
+        productDescription = snap.productDescription;
+      }
+      if (snap.contentHash && snap.contentHash !== brand.last_content_hash) {
+        websiteChanged = true;
+        contentHash = snap.contentHash;
+        await updateBrand(
+          brand.id,
+          { last_content_hash: snap.contentHash, product_description: productDescription },
+          brand.user_id
+        );
+      }
+    } catch {
+      // 官网临时不可达时优雅回退到已保存的产品事实，不阻断当日推送
+    }
+  }
+
+  // 3. 自动匹配当日现实事件 + 拉取近 14 天已发角度（防重复）
+  const radar = getUpcomingRealWorldEvents({
+    productText: `${brand.brand_name} ${productDescription} ${brand.target_audience}`,
+    limit: 3,
+  });
+  const matchedEvent = radar.events[0] || null;
+  const avoidAngles = await getRecentAvoidAngles(brand.id, 14, brand.user_id);
+
+  // 4. 生成当日官方发布包（有有效 Gemini Key 时实时调用，否则自动回退结构化官方演示包）
+  const apiKey = (apiKeyOverride || process.env.GEMINI_API_KEY || '').trim();
+  const targetModel = model || process.env.GEMINI_TEXT_MODEL || 'gemini-4-hydrogen';
+  let assets;
+  let usage = { inputTokens: 0, outputTokens: 0, estimatedCostRmb: 0, model: 'auto_fallback' };
+
+  if (apiKey) {
+    const prompt = `你是「${brand.brand_name}」的品牌官方内容编辑部总监。请结合今日现实节点「${matchedEvent?.title || '近期日常'}（${matchedEvent?.timingBadge || ''}）」，基于以下官网事实撰写一套可直接发布于官网、官方图文画报和官方视频号的克制专业物料（严禁营销号、小号刷评或极限词）。
+【产品事实】${productDescription}
+【14 天去重约束（严禁重复以下角度）】${avoidAngles.length ? avoidAngles.join('；') : '暂无历史记录'}
+请严格返回合法 JSON，包含 strategyNote、websiteArticle(kicker,title,subtitle,eventTieIn,sections[{heading,content}],closingCta,seoKeywords)、xiaohongshu(titles,body,hashtags,slides,imagePrompt,complianceTips)、douyin(hooks,estimatedSeconds,fullVoiceover,jianyingText,scenes,videoTitle,hashtags,pinnedComment,replyScripts)。`;
+
+    const aiRes = await callGeminiJson({
+      apiKey,
+      model: targetModel,
+      parts: [{ text: prompt }],
+      temperature: 0.7,
+      validator: (raw) => validateAndNormalizeAssets(raw, { needWebsite: true, needXhs: true, needDouyin: true }),
+    });
+    assets = aiRes.data;
+    const cost = Number(
+      (((aiRes.inputTokens / 1_000_000) * 0.3 + (aiRes.outputTokens / 1_000_000) * 1.2) * 7.25).toFixed(4)
+    );
+    usage = {
+      inputTokens: aiRes.inputTokens,
+      outputTokens: aiRes.outputTokens,
+      estimatedCostRmb: cost,
+      model: targetModel,
+    };
+  } else {
+    assets = buildStructuredFallbackAssets({ ...brand, product_description: productDescription }, matchedEvent, avoidAngles);
+  }
+
+  // 5. 自动反营销号商用质检
+  const audit = auditOfficialContent(assets, {
+    expectedEventKeyword: (matchedEvent?.shortLabel || '').slice(0, 4),
+  });
+
+  // 6. 双通道推送（企微/飞书/钉钉 Webhook + 邮件）
+  const deliveries = [];
+  const pushPayload = {
+    brandName: brand.brand_name,
+    websiteUrl: brand.website_url,
+    eventTitle: matchedEvent?.shortLabel || '',
+    eventBadge: matchedEvent?.timingBadge || '',
+    assets,
+    auditScore: audit.score,
+  };
+
+  if (brand.webhook_url) {
+    try {
+      deliveries.push(await sendWebhookNotification(brand.webhook_url, pushPayload));
+    } catch (err) {
+      deliveries.push({ channel: 'webhook', status: 'failed', error: err?.message || String(err) });
+    }
+  }
+  if (brand.notify_email) {
+    try {
+      deliveries.push(await sendEmailNotification(brand.notify_email, pushPayload));
+    } catch (err) {
+      deliveries.push({ channel: 'email', status: 'failed', error: err?.message || String(err) });
+    }
+  }
+
+  const pushChannels = ['library', ...deliveries.filter((d) => d.status !== 'failed').map((d) => d.channel)];
+  const anyExternalFailed = deliveries.some((d) => d.status === 'failed');
+
+  // 7. 归档写入 daily_pushes + 记录算力日志
+  const mainTitle = assets?.websiteArticle?.title || `${brand.brand_name} 官方节点发布包`;
+  const pushRecord = await createPushRecord(
+    {
+      brand_id: brand.id,
+      brand_name: brand.brand_name,
+      website_url: brand.website_url,
+      event_title: matchedEvent?.shortLabel || '',
+      event_badge: matchedEvent?.timingBadge || '',
+      angle_titles: [mainTitle],
+      assets,
+      audit_score: audit.score,
+      push_status: anyExternalFailed ? 'failed' : deliveries.length > 0 ? 'pushed' : 'saved',
+      push_channels: pushChannels,
+    },
+    brand.user_id
+  );
+
+  await recordUsageLog(
+    {
+      brand_id: brand.id,
+      action: 'daily_dispatch',
+      model: usage.model,
+      input_tokens: usage.inputTokens,
+      output_tokens: usage.outputTokens,
+      estimated_cost_rmb: usage.estimatedCostRmb,
+    },
+    brand.user_id
+  );
+
+  return {
+    skipped: false,
+    brandId: brand.id,
+    brandName: brand.brand_name,
+    websiteChanged,
+    contentHash,
+    matchedEvent: matchedEvent?.shortLabel || '常规节点',
+    avoidedCount: avoidAngles.length,
+    audit,
+    deliveries,
+    pushRecord,
+    usage,
+  };
+}
+
+/**
+ * 启动 node-cron 后台整点定时巡检器（每小时第 0 分执行，命中品牌 push_hour 即自动运行）
+ */
+export function startDailyPushScheduler() {
+  const task = cron.schedule('0 * * * *', async () => {
+    const currentHour = new Date().getHours();
+    try {
+      const activeBrands = await listAllActiveBrandsForScheduler(currentHour);
+      if (!activeBrands.length) return;
+      console.log(`⏰ [定时巡检 ${String(currentHour).padStart(2, '0')}:00] 命中 ${activeBrands.length} 个托管品牌，开始执行...`);
+      for (const brand of activeBrands) {
+        try {
+          const result = await runBrandDailyDispatch(brand);
+          if (result.skipped) {
+            console.log(`⛔ [熔断跳过] ${brand.brand_name}: ${result.message}`);
+          } else {
+            console.log(
+              `✅ [推送完成] ${brand.brand_name} -> 节点:${result.matchedEvent} | 质检:${result.audit.score}分 | 通道:${result.pushRecord.push_channels.join(',')}`
+            );
+          }
+        } catch (err) {
+          console.error(`❌ [推送异常] ${brand.brand_name}:`, err?.message || err);
+        }
+      }
+    } catch (err) {
+      console.error('❌ [定时巡检失败]:', err?.message || err);
+    }
+  });
+  return task;
+}

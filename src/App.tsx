@@ -274,6 +274,28 @@ export function App() {
     }
   };
 
+  const handleDispatchBrandNow = async (id: string) => {
+    const resp = await apiFetch(`/api/brands/${id}/dispatch-now`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(usingRealApi && settings.apiKey.trim() ? { 'x-gemini-api-key': settings.apiKey.trim() } : {}),
+      },
+      body: JSON.stringify({ model: settings.textModel }),
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data?.error || '推送执行失败');
+    await loadLibraryData();
+    const r = data.result;
+    return {
+      brandName: r.brandName,
+      matchedEvent: r.matchedEvent,
+      avoidedCount: r.avoidedCount,
+      auditScore: r.audit?.score ?? 100,
+      channels: r.pushRecord?.push_channels || ['library'],
+    };
+  };
+
   const handleUseBrand = (b: BrandMonitor) => {
     setActiveBrandId(b.id);
     setInput((prev) => ({
@@ -808,6 +830,7 @@ export function App() {
               onCreateBrand={handleCreateBrand}
               onUpdateBrand={handleUpdateBrand}
               onDeleteBrand={handleDeleteBrand}
+              onDispatchBrandNow={handleDispatchBrandNow}
             />
           )}
 

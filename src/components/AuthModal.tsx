@@ -26,8 +26,37 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [displayName, setDisplayName] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [redeemCode, setRedeemCode] = useState('');
+  const [redeeming, setRedeeming] = useState(false);
+  const [redeemMsg, setRedeemMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   if (!open) return null;
+
+  const handleRedeem = async () => {
+    const code = redeemCode.trim();
+    if (!code || redeeming) return;
+    setRedeeming(true);
+    setRedeemMsg(null);
+    try {
+      const resp = await apiFetch('/api/billing/redeem', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data?.error || '核销失败');
+      onAuthenticated(data.user, data.subscription);
+      setRedeemCode('');
+      setRedeemMsg({
+        type: 'ok',
+        text: `核销成功！已延长 ${data.redeemed.durationDays} 天，当前为「${data.subscription.planLabel}」。`,
+      });
+    } catch (err) {
+      setRedeemMsg({ type: 'err', text: err instanceof Error ? err.message : '核销失败' });
+    } finally {
+      setRedeeming(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -103,10 +132,48 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </div>
             </div>
 
+            {/* Day 7：订阅兑换码核销（微信/小红书收款后秒级激活续期） */}
+            <div className="space-y-2 border-t border-[#e4e6ec] pt-3.5">
+              <label className="block text-[12px] text-[#5e6473]">输入订阅兑换码（续费 / 升级机构版）</label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={redeemCode}
+                  onChange={(e) => {
+                    setRedeemMsg(null);
+                    setRedeemCode(e.target.value.toUpperCase());
+                  }}
+                  onKeyDown={(e) => e.key === 'Enter' && handleRedeem()}
+                  placeholder="如 FP-P30-XXXXXX"
+                  className="min-w-0 flex-1 rounded-lg border border-[#e4e6ec] px-3 py-2 text-[13px] text-[#111318] uppercase focus:border-[#111318] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={redeeming || !redeemCode.trim()}
+                  onClick={handleRedeem}
+                  className="shrink-0 rounded-lg bg-[#111318] px-3.5 py-2 text-[12.5px] font-medium text-white transition hover:bg-[#2a2e38] disabled:opacity-40"
+                >
+                  {redeeming ? '核销中…' : '兑换'}
+                </button>
+              </div>
+              {redeemMsg && (
+                <div
+                  className={`rounded-lg px-3 py-2 text-xs ${
+                    redeemMsg.type === 'ok'
+                      ? 'border border-[#c9e6d9] bg-[#eef7f3] text-[#0d7654]'
+                      : 'border border-red-200 bg-red-50/70 text-[#c92a3e]'
+                  }`}
+                >
+                  {redeemMsg.text}
+                </div>
+              )}
+            </div>
+
             <button
               type="button"
               onClick={() => {
                 setAuthToken('');
+                setRedeemMsg(null);
                 onLogout();
                 onClose();
               }}

@@ -436,3 +436,195 @@ export async function recordUsageLog(entry, userId = DEFAULT_USER_ID) {
   if (db.usage_logs.length > 500) db.usage_logs.length = 500;
   writeLocalDb(db);
 }
+
+/**
+ * Day 7：供 node-cron 每小时整点巡检调用，查询匹配当前小时且开启自动推送的品牌
+ */
+export async function listAllActiveBrandsForScheduler(hour) {
+  if (USE_SUPABASE) {
+    return (
+      (await sbFetch(`brand_monitors?push_enabled=eq.true&push_hour=eq.${Number(hour)}`)) || []
+    );
+  }
+  const db = readLocalDb();
+  return db.brand_monitors.filter((b) => b.push_enabled && Number(b.push_hour) === Number(hour));
+}
+
+export async function getBrandById(id, userId = DEFAULT_USER_ID) {
+  if (USE_SUPABASE) {
+    const rows = await sbFetch(`brand_monitors?id=eq.${id}&user_id=eq.${userId}&limit=1`);
+    return Array.isArray(rows) ? rows[0] || null : null;
+  }
+  const db = readLocalDb();
+  return db.brand_monitors.find((b) => b.id === id && b.user_id === userId) || null;
+}
+
+/**
+ * Day 7：批量生成高辨识度订阅兑换码（微信/小红书收款后发码，零支付牌照门槛）
+ */
+function makeReadableCode(prefix) {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let part = '';
+  const bytes = crypto.randomBytes(6);
+  for (let i = 0; i < 6; i++) {
+    part += chars[bytes[i] % chars.length];
+  }
+  return `${prefix}-${part}`;
+}
+
+export async function createRedeemCodesBatch({ planTier = 'personal', durationDays = 30, count = 5, note = '' }) {
+  const tier = planTier === 'agency' ? 'agency' : 'personal';
+  const maxBrands = tier === 'agency' ? 10 : 1;
+  const days = Math.min(365, Math.max(1, Number(durationDays || 30)));
+  const total = Math.min(50, Math.max(1, Number(count || 1)));
+  const prefix = tier === 'agency' ? `FP-A${days}` : `FP-P${days}`;
+  const nowIso = new Date().toISOString();
+
+  const rows = [];
+  for (let i = 0; i < total; i++) {
+    rows.push({
+      code: makeReadableCode(prefix),
+      plan_tier: tier,
+      duration_days: days,
+      max_brands: maxBrands,
+      redeemed_by: null,
+      redeemed_at: null,
+      note: String(note || '').slice(0, 60),
+      created_at: nowIso,
+    });
+  }
+
+  if (USE_SUPABASE) {
+    const res = await sbFetch('redeem_codes', {
+      method: 'POST',
+      body: rows,
+      prefer: 'return=representation',
+    });
+    return Array.isArray(res) ? res : rows;
+  }
+
+  const db = readLocalDb();
+  db.redeem_codes = [...rows, ...(db.redeem_codes || [])];
+  writeLocalDb(db);
+  return rows;
+}
+
+export async function listRedeemCodes(limit = 50) {
+  if (USE_SUPABASE) {
+    return (await sbFetch(`redeem_codes?order=created_at.desc&limit=${limit}`)) || [];
+  }
+  const db = readLocalDb();
+  return (db.redeem_codes || []).slice(0, limit);
+}
+
+/**
+ * Day 7：核销兑换码，自动叠加有效期并升级品牌配额
+ */
+export async function redeemCodeForUser(rawCode, userId) {
+  const code = String(rawCode || '').trim().toUpperCase();
+  if (!code) throw new Error('请输入订阅兑换码');
+
+  let record;
+  if (USE_SUPABASE) {
+    const rows = await sbFetch(`redeem_codes?code=eq.${encodeURIComponent(code)}&limit=1`);
+    record = Array.isArray(rows) ? rows[0] || null : null;
+  } else {
+    const db = readLocalDb();
+    record = (db.redeem_codes || []).find((c) => c.code === code) || null;
+  }
+
+  if (!record) {
+    throw new Error('兑换码不存在，请核对是否输入有误');
+  }
+  if (record.redeemed_by) {
+    throw new Error('该兑换码已被使用，请勿重复核销');
+  }
+
+  const profile = await findProfileById(userId);
+  if (!profile) {
+    throw new Error('账号信息不存在，请重新登录后重试');
+  }
+
+  const nowMs = Date.now();
+  const currentExpMs = Date.parse(profile.plan_expires_at || '');
+  const baseMs = !Number.isNaN(currentExpMs) && currentExpMs > nowMs ? currentExpMs : nowMs;
+  const nextExpiresIso = new Date(baseMs + Number(record.duration_days || 30) * 86_400_000).toISOString();
+
+  // 若用户原本已是更高档位（如机构版），续期时保留更高品牌上限
+  const nextTier =
+    profile.plan_tier === 'agency' || record.plan_tier === 'agency' ? 'agency' : record.plan_tier;
+  const nextMaxBrands = Math.max(Number(profile.max_brands || 1), Number(record.max_brands || 1));
+  const nowIso = new Date().toISOString();
+
+  const updatedProfile = await updateProfilePlan(userId, {
+    plan_tier: nextTier,
+    max_brands: nextMaxBrands,
+    plan_expires_at: nextExpiresIso,
+  });
+
+  if (USE_SUPABASE) {
+    await sbFetch(`redeem_codes?code=eq.${encodeURIComponent(code)}`, {
+      method: 'PATCH',
+      body: { redeemed_by: userId, redeemed_at: nowIso },
+    });
+  } else {
+    const db = readLocalDb();
+    const idx = (db.redeem_codes || []).findIndex((c) => c.code === code);
+    if (idx !== -1) {
+      db.redeem_codes[idx].redeemed_by = userId;
+      db.redeem_codes[idx].redeemed_at = nowIso;
+      writeLocalDb(db);
+    }
+  }
+
+  return { profile: updatedProfile, codeRecord: record };
+}
+
+/**
+ * Day 7：管理员运营总览数据
+ */
+export async function getAdminOverviewStats() {
+  if (USE_SUPABASE) {
+    const [profiles, brands, pushes, logs, codes] = await Promise.all([
+      sbFetch('profiles?select=id,plan_tier,plan_expires_at'),
+      sbFetch('brand_monitors?select=id,push_enabled'),
+      sbFetch('daily_pushes?select=id,audit_score'),
+      sbFetch('usage_logs?select=estimated_cost_rmb'),
+      listRedeemCodes(50),
+    ]);
+    const nowMs = Date.now();
+    const activeSubs = (profiles || []).filter((p) => Date.parse(p.plan_expires_at || '') > nowMs).length;
+    const totalCostRmb = Number(
+      (logs || []).reduce((acc, l) => acc + Number(l.estimated_cost_rmb || 0), 0).toFixed(4)
+    );
+    return {
+      storageMode: getStorageMode(),
+      totalUsers: (profiles || []).length,
+      activeSubscriptions: activeSubs,
+      totalBrands: (brands || []).length,
+      activeAutoBrands: (brands || []).filter((b) => b.push_enabled).length,
+      totalPushes: (pushes || []).length,
+      totalAiCostRmb: totalCostRmb,
+      redeemedCodeCount: codes.filter((c) => Boolean(c.redeemed_by)).length,
+      codes,
+    };
+  }
+
+  const db = readLocalDb();
+  const nowMs = Date.now();
+  const codes = (db.redeem_codes || []).slice(0, 50);
+  const totalCostRmb = Number(
+    (db.usage_logs || []).reduce((acc, l) => acc + Number(l.estimated_cost_rmb || 0), 0).toFixed(4)
+  );
+  return {
+    storageMode: getStorageMode(),
+    totalUsers: (db.profiles || []).length,
+    activeSubscriptions: (db.profiles || []).filter((p) => Date.parse(p.plan_expires_at || '') > nowMs).length,
+    totalBrands: (db.brand_monitors || []).length,
+    activeAutoBrands: (db.brand_monitors || []).filter((b) => b.push_enabled).length,
+    totalPushes: (db.daily_pushes || []).length,
+    totalAiCostRmb: totalCostRmb,
+    redeemedCodeCount: codes.filter((c) => Boolean(c.redeemed_by)).length,
+    codes,
+  };
+}

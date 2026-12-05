@@ -135,6 +135,8 @@ function drawRoundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+const NO_LINE_START_PUNCT = new Set(['，', '。', '！', '？', '、', '；', '：', '）', '」', '』', '》', ',', '.', '!', '?', ';', ':']);
+
 function wrapText(ctx, text, maxW, maxLines = 4) {
   const lines = [];
   let cur = '';
@@ -146,14 +148,30 @@ function wrapText(ctx, text, maxW, maxLines = 4) {
     }
     const next = cur + ch;
     if (ctx.measureText(next).width > maxW && cur.length > 0) {
-      lines.push(cur);
-      cur = ch;
+      // 中文排版避行首标点：遇到行首禁则标点时附带到当前行末尾
+      if (NO_LINE_START_PUNCT.has(ch)) {
+        lines.push(next);
+        cur = '';
+      } else {
+        lines.push(cur);
+        cur = ch;
+      }
       if (lines.length >= maxLines) break;
     } else {
       cur = next;
     }
   }
   if (cur && lines.length < maxLines) lines.push(cur);
+
+  // 防单字孤行：若最后一行只有 1 个字且前一行足够长，把前一行最后 1 个字借到最后一行
+  if (lines.length >= 2) {
+    const last = lines[lines.length - 1];
+    const prev = lines[lines.length - 2];
+    if (last.length === 1 && prev.length >= 6) {
+      lines[lines.length - 2] = prev.slice(0, -1);
+      lines[lines.length - 1] = prev.slice(-1) + last;
+    }
+  }
   return lines;
 }
 

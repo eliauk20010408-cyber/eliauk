@@ -18,12 +18,15 @@ let fontsRegistered = false;
 function ensureFonts() {
   if (fontsRegistered) return;
   const candidates = [
-    ['C:\\Windows\\Fonts\\msyhbd.ttc', 'DynBold'],
-    ['C:\\Windows\\Fonts\\msyh.ttc', 'DynSans'],
-    ['C:\\Windows\\Fonts\\simsun.ttc', 'DynSerif'],
-    ['/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc', 'DynBold'],
-    ['/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc', 'DynSans'],
-    ['/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc', 'DynSerif'],
+    ['C:\\Windows\\Fonts\\msyhl.ttc', 'EditLight'],
+    ['C:\\Windows\\Fonts\\msyh.ttc', 'EditSans'],
+    ['C:\\Windows\\Fonts\\msyhbd.ttc', 'EditMedium'],
+    ['C:\\Windows\\Fonts\\simsun.ttc', 'EditSerif'],
+    ['C:\\Windows\\Fonts\\STSONG.TTF', 'EditSerif'],
+    ['/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc', 'EditSerif'],
+    ['/usr/share/fonts/opentype/noto/NotoSansCJK-Light.ttc', 'EditLight'],
+    ['/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc', 'EditSans'],
+    ['/usr/share/fonts/opentype/noto/NotoSansCJK-Medium.ttc', 'EditMedium'],
   ];
   for (const [fontPath, alias] of candidates) {
     if (fs.existsSync(fontPath)) {
@@ -38,74 +41,79 @@ function ensureFonts() {
 }
 
 /**
- * 5 套截然不同的视觉世界观（AI 导演也可按需覆盖单色），彻底告别千篇一律的纯黑苹果模板！
+ * 5 套极致克制的高级视觉世界观（对标工作台 & igaoda.cn 的纸感留白美学，零廉价渐变与粗重盒子）
  */
 export const VISUAL_THEMES = {
   swiss_editorial: {
-    name: '瑞士白纸编辑部',
-    bg: '#F6F4EF',
+    name: '冷白纸感编辑部',
+    bgTop: '#FFFFFF',
+    bgBottom: '#F4F5F7',
     surface: '#FFFFFF',
     text: '#111318',
-    textMuted: '#5E6473',
-    accent: '#B91C1C',
-    accentSoft: '#FEE2E2',
-    border: '#D6D1C7',
+    textSecondary: '#414654',
+    textMuted: '#7D8394',
+    accent: '#B4432F', // 极克制公文朱砂红，仅用于 1px 细批注线与关键标识
+    accentSoft: 'rgba(180, 67, 47, 0.08)',
+    border: '#E4E6EC',
     isDark: false,
-    grid: true,
-    bpm: 112,
+    bpm: 92,
   },
   kinetic_bw: {
-    name: '高频快剪黑白撞击',
-    bg: '#09090B',
-    surface: '#16161A',
-    text: '#FFFFFF',
-    textMuted: '#A1A1AA',
-    accent: '#FFFFFF',
-    accentSoft: '#27272A',
-    border: '#2E2E34',
-    isDark: true,
-    grid: false,
-    bpm: 128,
-  },
-  warm_documentary: {
-    name: '暖调胶片微纪录',
-    bg: '#181411',
-    surface: '#241E1A',
-    text: '#F5EFE6',
-    textMuted: '#B8ADA0',
-    accent: '#E0A86E',
-    accentSoft: 'rgba(224,168,110,0.16)',
-    border: '#382F29',
-    isDark: true,
-    grid: false,
-    letterbox: true,
-    bpm: 96,
-  },
-  data_terminal: {
-    name: '冷峻数据解剖室',
-    bg: '#0D1117',
-    surface: '#161B22',
-    text: '#F0F6FC',
-    textMuted: '#8B949E',
-    accent: '#34D399',
-    accentSoft: 'rgba(52,211,153,0.14)',
-    border: '#30363D',
-    isDark: true,
-    grid: true,
+    name: '极简黑白杂志快切',
+    bgTop: '#FAFAFB',
+    bgBottom: '#F1F2F5',
+    surface: '#FFFFFF',
+    text: '#111318',
+    textSecondary: '#414654',
+    textMuted: '#7D8394',
+    accent: '#111318',
+    accentSoft: 'rgba(17, 19, 24, 0.06)',
+    border: '#E4E6EC',
+    isDark: false,
     bpm: 118,
   },
-  obsidian_keynote: {
-    name: '暗夜发布会影棚',
-    bg: '#07080A',
-    surface: '#12141A',
-    text: '#FAFAFA',
-    textMuted: '#9CA3AF',
-    accent: '#F59E0B',
-    accentSoft: 'rgba(245,158,11,0.16)',
-    border: '#242730',
+  warm_documentary: {
+    name: '暖象牙微纪录片',
+    bgTop: '#FAF8F4',
+    bgBottom: '#F0ECE3',
+    surface: '#FFFFFF',
+    text: '#181614',
+    textSecondary: '#4C4740',
+    textMuted: '#867F75',
+    accent: '#8C6239',
+    accentSoft: 'rgba(140, 98, 57, 0.09)',
+    border: '#E2DDD2',
+    isDark: false,
+    letterbox: true,
+    bpm: 84,
+  },
+  data_terminal: {
+    name: '极夜冷灰数据室',
+    bgTop: '#101216',
+    bgBottom: '#0A0B0E',
+    surface: '#161920',
+    text: '#F4F5F7',
+    textSecondary: '#B8BDC9',
+    textMuted: '#6E7485',
+    accent: '#E2E6EF',
+    accentSoft: 'rgba(244, 245, 247, 0.08)',
+    border: 'rgba(255, 255, 255, 0.1)',
     isDark: true,
-    grid: false,
-    bpm: 116,
+    bpm: 96,
+  },
+  obsidian_keynote: {
+    name: '静谧曜石发布厅',
+    bgTop: '#0E0F12',
+    bgBottom: '#08090B',
+    surface: '#14161B',
+    text: '#F5F6F8',
+    textSecondary: '#B4B9C5',
+    textMuted: '#6D7280',
+    accent: '#D4B47C',
+    accentSoft: 'rgba(212, 180, 124, 0.1)',
+    border: 'rgba(255, 255, 255, 0.09)',
+    isDark: true,
+    bpm: 90,
   },
 };
 
@@ -114,7 +122,7 @@ const H = 1920;
 const FPS = 30;
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
-const easeOutExpo = (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * clamp01(t)));
+const easeOutQuart = (t) => 1 - Math.pow(1 - clamp01(t), 4);
 const easeOutCubic = (t) => 1 - Math.pow(1 - clamp01(t), 3);
 
 function drawRoundRect(ctx, x, y, w, h, r) {
@@ -160,42 +168,29 @@ function getAudioDurationSec(filePath) {
 
 function parseDuration(str) {
   const m = str.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);
-  if (!m) return 2.8;
+  if (!m) return 2.6;
   return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]);
 }
 
 /**
  * 智能口播文本语义标准化（画布保持极简视觉符号，送入 TTS 前自动转为人类自然读法）
- * 例如：
- * - "12.19 考研" / "12.12 年终" -> "12月19日 考研" / "12月12日 年终"
- * - "06:15 AM" -> "早上6点15分"
- * - "¥1,680/年" -> "1680元每年"
- * - "1,420 笔" -> "1420笔"
- * - "2.5h" / "90s" / "360g" -> "2.5小时" / "90秒" / "360克"
- * - "T-14" -> "倒计时14天"
- * - "https://igaoda.cn" -> "igaoda点cn"（不念 https://）
  */
 export function normalizeTextForTts(rawText) {
   let s = String(rawText || '').trim();
   if (!s) return '。';
 
-  // 1. 去掉 URL 协议头，避免念出 "h t t p s 冒号斜杠斜杠"
   s = s.replace(/https?:\/\//gi, '');
-
-  // 2. 去掉千分位逗号（1,420 -> 1420），防止 TTS 把逗号当停顿念错
   s = s.replace(/(\d),(\d{3})(?!\d)/g, '$1$2');
 
-  // 3. 识别「月.日」日期格式（如 12.19、6.18、11.11、1.1 等），排除版本号(v1.0)、小数单位(2.5h/3.0秒/42.5%)
+  // 识别「月.日」日期格式（如 12.19 -> 12月19日），排除版本号(v1.0)、小数单位(2.5h/42.5%)、价格(¥39.9)
   s = s.replace(
     /(?<![vV\d.])(1[0-2]|0?[1-9])\.([0-3]?\d)(?!\d|\s*(?:%|％|倍|元|块|万|亿|秒|s|h|小时|分钟|分|克|g|kg|MB|GB|px|年|天))/gi,
     (match, mStr, dStr, offset, full) => {
       const m = Number(mStr);
       const d = Number(dStr);
       if (m < 1 || m > 12 || d < 1 || d > 31) return match;
-      // 如果前面是 "版本" / "¥" / "$" 则保持数字，不转日期
       const before = full.slice(Math.max(0, offset - 4), offset);
       if (/[¥￥$]|版本/.test(before)) return match;
-      // 两位日（如 12.19、6.18、11.11）或后面紧跟日期/事件语境词时，转为「X月X日」
       const after = full.slice(offset + match.length, offset + match.length + 8);
       const looksLikeEventDate =
         dStr.length === 2 ||
@@ -204,7 +199,7 @@ export function normalizeTextForTts(rawText) {
     }
   );
 
-  // 4. 识别 24 小时或 AM/PM 时间（如 06:15 AM -> 早上6点15分，23:10 PM -> 晚上23点10分）
+  // 时间格式 06:15 AM -> 早上6点15分
   s = s.replace(/\b0?(\d{1,2}):(\d{2})\s*(AM|PM)?\b/gi, (_, hStr, minStr, mer) => {
     const h = Number(hStr);
     const min = Number(minStr);
@@ -220,26 +215,19 @@ export function normalizeTextForTts(rawText) {
     return min === 0 ? `${prefix}${h}点` : `${prefix}${h}点${min}分`;
   });
 
-  // 5. 识别倒计时简写 T-14 -> 倒计时14天
   s = s.replace(/\bT-(\d+)\b/gi, '倒计时$1天');
-
-  // 6. 金额与周期单位（¥1680/年 -> 1680元每年，¥39/月 -> 39元每月，¥3 -> 3元）
   s = s.replace(/[¥￥]\s*(\d+(?:\.\d+)?)\s*\/\s*年/g, '$1元每年');
   s = s.replace(/[¥￥]\s*(\d+(?:\.\d+)?)\s*\/\s*月/g, '$1元每月');
   s = s.replace(/[¥￥]\s*(\d+(?:\.\d+)?)\s*\/\s*杯/g, '$1元每杯');
   s = s.replace(/[¥￥]\s*(\d+(?:\.\d+)?)/g, '$1元');
 
-  // 7. 物理与时间英文单位转中文自然读法
   s = s.replace(/(\d+(?:\.\d+)?)\s*h\b/gi, '$1小时');
   s = s.replace(/(\d+(?:\.\d+)?)\s*s\b/gi, '$1秒');
   s = s.replace(/(\d+(?:\.\d+)?)\s*kg\b/gi, '$1公斤');
   s = s.replace(/(\d+(?:\.\d+)?)\s*g\b/gi, '$1克');
   s = s.replace(/(\d+(?:\.\d+)?)\s*ml\b/gi, '$1毫升');
 
-  // 8. 域名点号读法优化（igaoda.cn -> igaoda点cn，避免吞音或乱停顿）
   s = s.replace(/([a-zA-Z0-9-]+)\.(cn|com|app|io|ai|org|net)\b/gi, '$1点$2');
-
-  // 9. 排版连接符转为自然停顿，避免生读“乘号 / 竖线 / 右箭头”
   s = s.replace(/\s*(?:→|->|=>)\s*/g, '，变成');
   s = s.replace(/\s*[·•×|｜]\s*/g, '，');
   s = s.replace(/\s*\/\s*/g, '、');
@@ -265,7 +253,6 @@ async function synthesizeCueMp3(text, voiceName, outPath) {
     audioStream.on('error', reject);
   });
 
-  // 裁剪 TTS 首尾多余空白静音，确保画面切换与人声开口毫秒级严丝合缝
   try {
     execFileSync(
       ffmpegPath,
@@ -289,7 +276,10 @@ async function synthesizeCueMp3(text, voiceName, outPath) {
   }
 }
 
-function generateRhythmTrackWav(outPath, durationSec, bpm = 116) {
+/**
+ * 极简治愈氛围电钢/和弦铺底（彻底告别机械电子鼓点，克制安静、衬托人声）
+ */
+function generateAmbientPadWav(outPath, durationSec) {
   const sampleRate = 44100;
   const totalSamples = Math.ceil(durationSec * sampleRate);
   const buffer = Buffer.alloc(44 + totalSamples * 2);
@@ -307,115 +297,111 @@ function generateRhythmTrackWav(outPath, durationSec, bpm = 116) {
   buffer.write('data', 36);
   buffer.writeUInt32LE(totalSamples * 2, 40);
 
-  const beatSec = 60 / bpm;
+  // 柔和的四小节现代极简和弦进行：Cmaj9 -> Am7 -> Fmaj7 -> G6（温暖呼吸感，零刺耳电子音）
+  const chords = [
+    [130.81, 196.0, 246.94, 293.66],
+    [110.0, 164.81, 196.0, 261.63],
+    [174.61, 220.0, 261.63, 329.63],
+    [196.0, 246.94, 293.66, 329.63],
+  ];
+  const barSec = 3.2;
+
   for (let i = 0; i < totalSamples; i++) {
     const t = i / sampleRate;
-    const bt = t % beatSec;
-    const beatIdx = Math.floor(t / beatSec);
-    // 克制的现代极简脉冲低音 + 轻柔高音质感
-    const kickEnv = Math.exp(-bt * 24);
-    const kickFreq = 52 + 80 * Math.exp(-bt * 45);
-    const kick = Math.sin(2 * Math.PI * kickFreq * bt) * kickEnv * 0.22;
-    const pad = Math.sin(2 * Math.PI * (beatIdx % 8 < 4 ? 110 : 130.81) * t) * 0.045;
-    const hat = beatIdx % 2 === 1 && bt < 0.03 ? (Math.random() * 2 - 1) * Math.exp(-bt * 120) * 0.04 : 0;
-    const fadeOut = t > durationSec - 1.0 ? Math.max(0, (durationSec - t) / 1.0) : 1;
-    const sample = Math.max(-1, Math.min(1, (kick + pad + hat) * fadeOut));
+    const barIdx = Math.floor(t / barSec) % chords.length;
+    const barT = t % barSec;
+    const notes = chords[barIdx];
+
+    // 每小节柔和呼吸包络（平滑起音与余韵）
+    const attack = Math.min(1, barT / 0.45);
+    const decay = Math.exp(-barT * 0.42);
+    const env = attack * decay;
+
+    let sum = 0;
+    for (let n = 0; n < notes.length; n++) {
+      const f = notes[n];
+      sum += Math.sin(2 * Math.PI * f * t) * 0.65 + Math.sin(2 * Math.PI * f * 2 * t) * 0.12;
+    }
+
+    const fadeIn = Math.min(1, t / 0.8);
+    const fadeOut = t > durationSec - 1.2 ? Math.max(0, (durationSec - t) / 1.2) : 1;
+    const sample = Math.max(-1, Math.min(1, (sum / notes.length) * env * 0.14 * fadeIn * fadeOut));
     buffer.writeInt16LE(Math.round(sample * 32767), 44 + i * 2);
   }
   fs.writeFileSync(outPath, buffer);
 }
 
 /**
- * 绘制统一世界观底景（网格 / 暖胶片宽银幕 / 顶部刊头与底部字幕条）
+ * 极简高级纸感底景（零网格噪音、零笨重顶部条，仅有柔和纸面渐变 + 1px 极细呼吸进度线）
  */
 function drawBackdrop(ctx, theme, brandName, sceneIdx, totalScenes, localT) {
-  ctx.fillStyle = theme.bg;
-  ctx.fillRect(0, 0, W, H);
-
-  if (theme.grid) {
-    ctx.save();
-    ctx.strokeStyle = theme.isDark ? 'rgba(255,255,255,0.035)' : 'rgba(17,19,24,0.045)';
-    ctx.lineWidth = 1;
-    for (let x = 0; x <= W; x += 90) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, H);
-      ctx.stroke();
-    }
-    for (let y = 0; y <= H; y += 90) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(W, y);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  // 柔和氛围顶光
-  const grad = ctx.createRadialGradient(W / 2, 260, 40, W / 2, 420, 760);
-  grad.addColorStop(0, theme.isDark ? 'rgba(255,255,255,0.055)' : 'rgba(17,19,24,0.03)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, theme.bgTop);
+  grad.addColorStop(1, theme.bgBottom);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, H);
 
-  // 胶片微纪录模式增加上下黑边
   if (theme.letterbox) {
-    ctx.fillStyle = '#090807';
-    ctx.fillRect(0, 0, W, 110);
-    ctx.fillRect(0, H - 110, W, 110);
+    ctx.fillStyle = '#141210';
+    ctx.fillRect(0, 0, W, 92);
+    ctx.fillRect(0, H - 92, W, 92);
   }
 
-  // 顶部极简刊头
-  const topY = theme.letterbox ? 170 : 120;
-  ctx.font = '500 28px DynSans, "Microsoft YaHei", sans-serif';
+  const padX = 96;
+  const topY = theme.letterbox ? 156 : 124;
+
+  // 极克制页眉（24px 轻字重，绝不抢戏）
+  ctx.font = '400 24px EditSans, "Microsoft YaHei", sans-serif';
   ctx.fillStyle = theme.textMuted;
   ctx.textAlign = 'left';
-  ctx.fillText(brandName || 'FlowPilot', 84, topY);
+  ctx.fillText(brandName || 'FlowPilot', padX, topY);
 
   ctx.textAlign = 'right';
-  ctx.fillText(`0${sceneIdx + 1} / 0${totalScenes}`, W - 84, topY);
-
-  ctx.fillStyle = theme.border;
-  ctx.fillRect(84, topY + 26, W - 168, 2);
-
-  // 顶部极细进度条
-  const progW = ((W - 168) * clamp01(localT)) / totalScenes + ((W - 168) * sceneIdx) / totalScenes;
-  ctx.fillStyle = theme.accent;
-  ctx.fillRect(84, topY + 26, progW, 3);
+  ctx.fillText(`0${sceneIdx + 1} / 0${totalScenes}`, W - padX, topY);
   ctx.textAlign = 'left';
+
+  // 1px 极细底线 + 柔和进度丝线
+  const lineW = W - padX * 2;
+  ctx.fillStyle = theme.border;
+  ctx.fillRect(padX, topY + 26, lineW, 1.5);
+
+  const totalProg = (sceneIdx + clamp01(localT)) / totalScenes;
+  ctx.fillStyle = theme.text;
+  ctx.fillRect(padX, topY + 25.5, lineW * totalProg, 2);
 }
 
-function drawBottomCaption(ctx, theme, caption) {
+/**
+ * 电影级极简无框字幕（取消笨重大灰盒子，纯文字克制排布在底部留白中）
+ */
+function drawMinimalCaption(ctx, theme, caption) {
   if (!caption) return;
-  const y = theme.letterbox ? H - 175 : H - 160;
+  const bottomY = theme.letterbox ? H - 150 : H - 140;
   ctx.save();
-  ctx.font = '500 34px DynSans, "Microsoft YaHei", sans-serif';
-  const lines = wrapText(ctx, caption, W - 180, 2);
-  const boxH = lines.length * 48 + 32;
-  drawRoundRect(ctx, 84, y - boxH + 14, W - 168, boxH, 16);
-  ctx.fillStyle = theme.isDark ? 'rgba(255,255,255,0.07)' : 'rgba(17,19,24,0.06)';
-  ctx.fill();
-  ctx.fillStyle = theme.text;
+  ctx.font = '400 30px EditSans, "Microsoft YaHei", sans-serif';
+  ctx.fillStyle = theme.textSecondary;
   ctx.textAlign = 'center';
+  const lines = wrapText(ctx, caption, W - 220, 2);
   lines.forEach((line, idx) => {
-    ctx.fillText(line, W / 2, y - boxH + 62 + idx * 48);
+    ctx.fillText(line, W / 2, bottomY - (lines.length - 1 - idx) * 44);
   });
   ctx.restore();
 }
 
 /**
- * 8 种可编程原子镜头模块 —— AI 导演自由挑选并编排任意顺序！
+ * 8 种极致简约的高级原子镜头模块（大留白 · 细线条 · 衬线与清瘦无衬线双轨排版）
  */
 function drawSceneModule(ctx, scene, theme, p, heroImg) {
   const type = scene.type || 'kinetic_flash';
-  const ep = easeOutExpo(Math.min(1, p * 1.45));
-  const slideY = (1 - ep) * 60;
+  const padX = 96;
+  const contentW = W - padX * 2;
+  const ep = easeOutQuart(Math.min(1, p * 1.6));
+  const driftY = (1 - ep) * 22; // 极轻盈的 22px 丝滑上浮，拒绝生硬跳动
 
-  // 1. 高频快剪大字撞击（支持黑白反转闪切）
+  // 1. 极简杂志黑白快切（大留白衬线主字，克制利落）
   if (type === 'kinetic_flash') {
     const words = Array.isArray(scene.words) && scene.words.length > 0
       ? scene.words
-      : [scene.headline || '核心主张', scene.subline || '用事实说话'];
+      : [scene.headline || '以事实说话'];
     const idx = Math.min(words.length - 1, Math.floor(p * words.length));
     const word = String(words[idx]);
     const localP = (p * words.length) % 1;
@@ -425,364 +411,349 @@ function drawSceneModule(ctx, scene, theme, p, heroImg) {
       ctx.fillStyle = theme.text;
       ctx.fillRect(0, 0, W, H);
     }
-    const scale = 0.92 + 0.08 * easeOutExpo(localP * 2);
+
+    const alpha = clamp01(localP * 4.5);
     ctx.save();
-    ctx.translate(W / 2, H / 2 - 40);
-    ctx.scale(scale, scale);
-    ctx.fillStyle = invert ? theme.bg : theme.text;
-    ctx.font = '700 108px DynBold, "Microsoft YaHei", sans-serif';
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = invert ? theme.bgTop : theme.text;
+    ctx.font = '400 92px EditSerif, "SimSun", Georgia, serif';
     ctx.textAlign = 'center';
-    const lines = wrapText(ctx, word, W - 140, 3);
+    const lines = wrapText(ctx, word, W - 180, 3);
     lines.forEach((line, i) => {
-      ctx.fillText(line, 0, (i - (lines.length - 1) / 2) * 135);
+      ctx.fillText(line, W / 2, H / 2 - 20 + (i - (lines.length - 1) / 2) * 124);
     });
-    ctx.restore();
 
     if (scene.kicker) {
-      ctx.font = '500 32px DynSans, "Microsoft YaHei", sans-serif';
-      ctx.fillStyle = invert ? theme.bg : theme.accent;
-      ctx.textAlign = 'center';
+      ctx.font = '400 24px EditSans, "Microsoft YaHei", sans-serif';
+      ctx.fillStyle = invert ? 'rgba(255,255,255,0.55)' : theme.textMuted;
       ctx.fillText(scene.kicker, W / 2, 340);
     }
-    return;
-  }
-
-  // 2. 文档红笔打假 / 批注印章镜（非常适合学术、公文、事实核验类主题）
-  if (type === 'red_pen_proof') {
-    const cardX = 84;
-    const cardY = 330 + slideY;
-    const cardW = W - 168;
-    const cardH = 980;
-    drawRoundRect(ctx, cardX, cardY, cardW, cardH, 24);
-    ctx.fillStyle = theme.surface;
-    ctx.fill();
-    ctx.strokeStyle = theme.border;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    ctx.fillStyle = theme.accent;
-    ctx.font = '600 30px DynBold, "Microsoft YaHei", sans-serif';
-    ctx.fillText(scene.kicker || '样本现场抽检', cardX + 56, cardY + 86);
-
-    ctx.fillStyle = theme.text;
-    ctx.font = '700 54px DynBold, "Microsoft YaHei", sans-serif';
-    const hLines = wrapText(ctx, scene.headline || '', cardW - 112, 2);
-    hLines.forEach((l, i) => ctx.fillText(l, cardX + 56, cardY + 170 + i * 74));
-
-    const items = (scene.items || ['示例条目一', '示例条目二', '示例条目三']).slice(0, 3);
-    items.forEach((item, i) => {
-      const iy = cardY + 370 + i * 175;
-      const itemP = easeOutCubic(clamp01((p - i * 0.14) * 2.5));
-      ctx.save();
-      ctx.globalAlpha = itemP;
-      drawRoundRect(ctx, cardX + 52, iy, cardW - 104, 136, 16);
-      ctx.fillStyle = theme.isDark ? 'rgba(255,255,255,0.04)' : '#F8F9FB';
-      ctx.fill();
-      // 红框动态圈出异常行
-      if (i < 2 && p > 0.35 + i * 0.15) {
-        ctx.strokeStyle = theme.accent;
-        ctx.lineWidth = 4;
-        ctx.stroke();
-      }
-      ctx.fillStyle = theme.text;
-      ctx.font = '500 32px DynSans, "Microsoft YaHei", sans-serif';
-      const ls = wrapText(ctx, item, cardW - 160, 2);
-      ls.forEach((l, li) => ctx.fillText(l, cardX + 82, iy + 58 + li * 44));
-      ctx.restore();
-    });
-
-    // 动态砸下红色批注印章（提前至人声前 28% 处落下，音画更紧凑同步）
-    if (p > 0.28 && scene.stampText) {
-      const sp = easeOutExpo((p - 0.28) * 4.2);
-      ctx.save();
-      ctx.translate(W - 280, cardY + 560);
-      ctx.rotate(-0.18);
-      const s = 1.6 - 0.6 * sp;
-      ctx.scale(s, s);
-      ctx.globalAlpha = sp;
-      drawRoundRect(ctx, -180, -56, 360, 112, 14);
-      ctx.fillStyle = theme.accentSoft;
-      ctx.fill();
-      ctx.strokeStyle = theme.accent;
-      ctx.lineWidth = 6;
-      ctx.stroke();
-      ctx.fillStyle = theme.accent;
-      ctx.font = '700 48px DynBold, "Microsoft YaHei", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(scene.stampText, 0, 18);
-      ctx.restore();
-    }
-    return;
-  }
-
-  // 3. 上下双屏硬核对比镜（真 vs 假 / 传统 vs 产品）
-  if (type === 'split_versus') {
-    ctx.fillStyle = theme.accent;
-    ctx.font = '600 32px DynBold, "Microsoft YaHei", sans-serif';
-    ctx.fillText(scene.kicker || '对照实测', 84, 270);
-
-    ctx.fillStyle = theme.text;
-    ctx.font = '700 58px DynBold, "Microsoft YaHei", sans-serif';
-    wrapText(ctx, scene.headline || '同一任务，两种结果', W - 168, 2).forEach((l, i) =>
-      ctx.fillText(l, 84, 355 + i * 76)
-    );
-
-    const topBoxY = 510 + slideY;
-    const boxH = 420;
-    // 上屏：旧方案 / 问题态
-    drawRoundRect(ctx, 84, topBoxY, W - 168, boxH, 24);
-    ctx.fillStyle = theme.isDark ? 'rgba(255,255,255,0.05)' : '#EFECE6';
-    ctx.fill();
-    ctx.strokeStyle = theme.border;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.fillStyle = theme.textMuted;
-    ctx.font = '600 30px DynBold, "Microsoft YaHei", sans-serif';
-    ctx.fillText(scene.leftLabel || '传统方式', 132, topBoxY + 76);
-    ctx.fillStyle = theme.text;
-    ctx.font = '600 42px DynBold, "Microsoft YaHei", sans-serif';
-    wrapText(ctx, scene.leftText || '耗时、容易出错与返工', W - 264, 3).forEach((l, i) =>
-      ctx.fillText(l, 132, topBoxY + 160 + i * 64)
-    );
-
-    // 下屏：产品破局态（延迟 0.25s 强力滑入）
-    const p2 = easeOutExpo(clamp01((p - 0.22) * 2.2));
-    const botBoxY = 980 + (1 - p2) * 80;
-    ctx.save();
-    ctx.globalAlpha = p2;
-    drawRoundRect(ctx, 84, botBoxY, W - 168, boxH, 24);
-    ctx.fillStyle = theme.text;
-    ctx.fill();
-    ctx.fillStyle = theme.accent;
-    ctx.font = '700 30px DynBold, "Microsoft YaHei", sans-serif';
-    ctx.fillText(scene.rightLabel || '产品方案', 132, botBoxY + 76);
-    ctx.fillStyle = theme.bg;
-    ctx.font = '700 44px DynBold, "Microsoft YaHei", sans-serif';
-    wrapText(ctx, scene.rightText || '一步到位、结果可核查', W - 264, 3).forEach((l, i) =>
-      ctx.fillText(l, 132, botBoxY + 160 + i * 66)
-    );
     ctx.restore();
-    return;
-  }
-
-  // 4. 巨型量化指标冲击 / 前后翻转镜（如 12小时 → 90秒）
-  if (type === 'metric_boom') {
-    ctx.textAlign = 'center';
-    ctx.fillStyle = theme.accent;
-    ctx.font = '600 34px DynBold, "Microsoft YaHei", sans-serif';
-    ctx.fillText(scene.kicker || '实测指标', W / 2, 420);
-
-    if (scene.beforeMetric) {
-      ctx.fillStyle = theme.textMuted;
-      ctx.font = '600 72px DynBold, "Microsoft YaHei", sans-serif';
-      ctx.fillText(scene.beforeMetric, W / 2, 570);
-      // 动态划掉旧指标的斜线
-      const strikeW = 360 * easeOutCubic(clamp01(p * 2.5));
-      ctx.strokeStyle = theme.accent;
-      ctx.lineWidth = 8;
-      ctx.beginPath();
-      ctx.moveTo(W / 2 - strikeW / 2, 550);
-      ctx.lineTo(W / 2 + strikeW / 2, 550);
-      ctx.stroke();
-    }
-
-    const scale = 0.78 + 0.22 * ep;
-    ctx.save();
-    ctx.translate(W / 2, 860);
-    ctx.scale(scale, scale);
-    ctx.fillStyle = theme.text;
-    ctx.font = '700 170px DynBold, "Microsoft YaHei", sans-serif';
-    ctx.fillText(scene.metric || '90s', 0, 0);
-    ctx.restore();
-
-    ctx.fillStyle = theme.text;
-    ctx.font = '700 52px DynBold, "Microsoft YaHei", sans-serif';
-    wrapText(ctx, scene.headline || '', W - 160, 2).forEach((l, i) =>
-      ctx.fillText(l, W / 2, 1050 + i * 74)
-    );
-
-    ctx.fillStyle = theme.textMuted;
-    ctx.font = '400 34px DynSans, "Microsoft YaHei", sans-serif';
-    wrapText(ctx, scene.subline || '', W - 180, 3).forEach((l, i) =>
-      ctx.fillText(l, W / 2, 1230 + i * 52)
-    );
     ctx.textAlign = 'left';
     return;
   }
 
-  // 5. 时间切片微纪录镜（电影时间码 + 氛围声波 + 诗意大字）
-  if (type === 'clock_scene') {
-    const timeText = scene.clockText || '06:15 AM';
-    ctx.fillStyle = theme.accent;
-    ctx.font = '700 116px DynBold, "Microsoft YaHei", sans-serif';
-    ctx.fillText(timeText, 84, 480 + slideY);
-
-    ctx.fillStyle = theme.border;
-    ctx.fillRect(84, 530, 140, 4);
-
-    ctx.fillStyle = theme.text;
-    ctx.font = '600 62px DynSerif, DynBold, "Microsoft YaHei", serif';
-    wrapText(ctx, scene.headline || '', W - 168, 3).forEach((l, i) =>
-      ctx.fillText(l, 84, 650 + slideY + i * 92)
-    );
+  // 2. 极简编辑校对页（取消笨重大框和歪印章！改为纯纸面 3 条文献 + 优雅 2px 朱砂红批注删除线）
+  if (type === 'red_pen_proof') {
+    const baseY = 360 + driftY;
 
     ctx.fillStyle = theme.textMuted;
-    ctx.font = '400 36px DynSans, "Microsoft YaHei", sans-serif';
-    wrapText(ctx, scene.subline || '', W - 168, 3).forEach((l, i) =>
-      ctx.fillText(l, 84, 980 + i * 56)
-    );
+    ctx.font = '400 26px EditSans, "Microsoft YaHei", sans-serif';
+    ctx.fillText(scene.kicker || '样本抽检', padX, baseY);
 
-    // 底部细腻动态声音波形条（强化微纪录/ASMR 沉浸氛围）
-    const bars = 28;
-    const startX = 84;
-    const baseY = 1360;
-    const barW = (W - 168) / bars - 10;
-    for (let i = 0; i < bars; i++) {
-      const wave = 24 + Math.abs(Math.sin(p * 12 + i * 0.65)) * 110;
-      drawRoundRect(ctx, startX + i * (barW + 10), baseY - wave / 2, barW, wave, 6);
-      ctx.fillStyle = i % 3 === 0 ? theme.accent : theme.border;
-      ctx.fill();
-    }
+    ctx.fillStyle = theme.text;
+    ctx.font = '400 62px EditSerif, "SimSun", Georgia, serif';
+    const hLines = wrapText(ctx, scene.headline || '', contentW, 2);
+    hLines.forEach((l, i) => ctx.fillText(l, padX, baseY + 96 + i * 86));
+
+    // 极细分割线
+    const listTop = baseY + 96 + hLines.length * 86 + 44;
+    ctx.fillStyle = theme.border;
+    ctx.fillRect(padX, listTop, contentW, 1);
+
+    const items = (scene.items || ['样本条目一', '样本条目二', '样本条目三']).slice(0, 3);
+    items.forEach((item, i) => {
+      const iy = listTop + 78 + i * 190;
+      const itemP = easeOutCubic(clamp01((p - i * 0.1) * 2.6));
+      const isFlagged = i < 2;
+
+      ctx.save();
+      ctx.globalAlpha = itemP;
+
+      // 序号
+      ctx.fillStyle = isFlagged && p > 0.25 ? theme.accent : theme.textMuted;
+      ctx.font = '400 24px EditSans, "Microsoft YaHei", sans-serif';
+      ctx.fillText(`0${i + 1}`, padX, iy);
+
+      // 条目正文（干净无盒子！）
+      ctx.fillStyle = isFlagged && p > 0.28 ? theme.textMuted : theme.text;
+      ctx.font = '400 32px EditSans, "Microsoft YaHei", sans-serif';
+      const ls = wrapText(ctx, item, contentW - 80, 2);
+      ls.forEach((l, li) => ctx.fillText(l, padX + 58, iy + li * 48));
+
+      // 2px 优雅校对红线划过问题条目 + 右下角克制批注
+      if (isFlagged && p > 0.26 + i * 0.1) {
+        const strikeP = easeOutQuart((p - (0.26 + i * 0.1)) * 3.0);
+        const lineLen = Math.min(contentW - 80, ctx.measureText(ls[0] || '').width + 12) * strikeP;
+        ctx.fillStyle = theme.accent;
+        ctx.fillRect(padX + 56, iy - 12, lineLen, 2.5);
+
+        if (strikeP > 0.6 && scene.stampText) {
+          ctx.font = '400 22px EditSans, "Microsoft YaHei", sans-serif';
+          ctx.fillStyle = theme.accent;
+          ctx.fillText(`× ${scene.stampText}`, padX + 58, iy + ls.length * 48 + 8);
+        }
+      }
+
+      // 底部 1px 极细分隔线
+      ctx.fillStyle = theme.border;
+      ctx.fillRect(padX, iy + 132, contentW, 1);
+      ctx.restore();
+    });
     return;
   }
 
-  // 6. 数据解剖动态柱状图镜（实时生长条形图，极适合账单/效率/调研解剖）
-  if (type === 'bar_chart_autopsy') {
-    ctx.fillStyle = theme.accent;
-    ctx.font = '600 32px DynBold, "Microsoft YaHei", sans-serif';
-    ctx.fillText(scene.kicker || '数据解剖', 84, 290);
+  // 3. 极简中线双栏对照（彻底去掉厚重填色大黑盒，用 1px 细线与字重对比拉出高级感！）
+  if (type === 'split_versus') {
+    const baseY = 340 + driftY;
+    ctx.fillStyle = theme.textMuted;
+    ctx.font = '400 26px EditSans, "Microsoft YaHei", sans-serif';
+    ctx.fillText(scene.kicker || '对照实测', padX, baseY);
 
     ctx.fillStyle = theme.text;
-    ctx.font = '700 58px DynBold, "Microsoft YaHei", sans-serif';
-    wrapText(ctx, scene.headline || '', W - 168, 2).forEach((l, i) =>
-      ctx.fillText(l, 84, 380 + i * 76)
+    ctx.font = '400 60px EditSerif, "SimSun", Georgia, serif';
+    wrapText(ctx, scene.headline || '', contentW, 2).forEach((l, i) =>
+      ctx.fillText(l, padX, baseY + 94 + i * 84)
+    );
+
+    // 上半区：克制灰调旧方式
+    const y1 = 680 + driftY;
+    ctx.fillStyle = theme.textMuted;
+    ctx.font = '400 24px EditSans, "Microsoft YaHei", sans-serif';
+    ctx.fillText(scene.leftLabel || '传统方式', padX, y1);
+
+    ctx.fillStyle = theme.textSecondary;
+    ctx.font = '400 40px EditLight, EditSans, "Microsoft YaHei", sans-serif';
+    wrapText(ctx, scene.leftText || '', contentW, 3).forEach((l, i) =>
+      ctx.fillText(l, padX, y1 + 74 + i * 62)
+    );
+
+    // 中央 1px 精致分割线（由左向右丝滑展开）
+    const divY = 1000;
+    ctx.fillStyle = theme.border;
+    ctx.fillRect(padX, divY, contentW * easeOutQuart(clamp01(p * 2.2)), 1.5);
+
+    // 下半区：产品破局方案（墨黑大字 + 左侧 3px 细竖线强调）
+    const p2 = easeOutQuart(clamp01((p - 0.16) * 2.4));
+    const y2 = 1090 + (1 - p2) * 24;
+    ctx.save();
+    ctx.globalAlpha = p2;
+    ctx.fillStyle = theme.accent;
+    ctx.fillRect(padX, y2 - 26, 3, 210);
+
+    ctx.fillStyle = theme.accent;
+    ctx.font = '500 24px EditSans, "Microsoft YaHei", sans-serif';
+    ctx.fillText(scene.rightLabel || '产品方案', padX + 36, y2);
+
+    ctx.fillStyle = theme.text;
+    ctx.font = '400 48px EditSerif, "SimSun", Georgia, serif';
+    wrapText(ctx, scene.rightText || '', contentW - 40, 3).forEach((l, i) =>
+      ctx.fillText(l, padX + 36, y2 + 80 + i * 70)
+    );
+    ctx.restore();
+    return;
+  }
+
+  // 4. Apple 级极简数字呼吸页（70% 纯净留白 + 清瘦超大核心数字）
+  if (type === 'metric_boom') {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = theme.textMuted;
+    ctx.font = '400 26px EditSans, "Microsoft YaHei", sans-serif';
+    ctx.fillText(scene.kicker || '实测数据', W / 2, 470 + driftY);
+
+    if (scene.beforeMetric) {
+      ctx.fillStyle = theme.textMuted;
+      ctx.font = '400 44px EditLight, EditSans, "Microsoft YaHei", sans-serif';
+      ctx.fillText(scene.beforeMetric, W / 2, 580 + driftY);
+      const sw = Math.min(340, ctx.measureText(scene.beforeMetric).width + 24) * easeOutCubic(clamp01(p * 2.4));
+      ctx.fillStyle = theme.accent;
+      ctx.fillRect(W / 2 - sw / 2, 565 + driftY, sw, 2.5);
+    }
+
+    ctx.fillStyle = theme.text;
+    ctx.font = '400 156px EditSerif, "SimSun", Georgia, serif';
+    ctx.fillText(scene.metric || '100%', W / 2, 850 + driftY);
+
+    ctx.fillStyle = theme.border;
+    ctx.fillRect(W / 2 - 44, 930, 88, 1.5);
+
+    ctx.fillStyle = theme.text;
+    ctx.font = '400 46px EditSerif, "SimSun", Georgia, serif';
+    wrapText(ctx, scene.headline || '', W - 200, 2).forEach((l, i) =>
+      ctx.fillText(l, W / 2, 1030 + driftY + i * 68)
+    );
+
+    if (scene.subline) {
+      ctx.fillStyle = theme.textMuted;
+      ctx.font = '400 28px EditSans, "Microsoft YaHei", sans-serif';
+      wrapText(ctx, scene.subline, W - 220, 2).forEach((l, i) =>
+        ctx.fillText(l, W / 2, 1200 + i * 44)
+      );
+    }
+    ctx.textAlign = 'left';
+    return;
+  }
+
+  // 5. 极简胶片时间切片（清瘦大时间码 + 单细线声波 + 诗意衬线）
+  if (type === 'clock_scene') {
+    ctx.fillStyle = theme.accent;
+    ctx.font = '400 96px EditLight, EditSans, "Microsoft YaHei", sans-serif';
+    ctx.fillText(scene.clockText || '06:15 AM', padX, 520 + driftY);
+
+    ctx.fillStyle = theme.border;
+    ctx.fillRect(padX, 575, 96, 1.5);
+
+    ctx.fillStyle = theme.text;
+    ctx.font = '400 58px EditSerif, "SimSun", Georgia, serif';
+    wrapText(ctx, scene.headline || '', contentW, 3).forEach((l, i) =>
+      ctx.fillText(l, padX, 685 + driftY + i * 86)
+    );
+
+    if (scene.subline) {
+      ctx.fillStyle = theme.textMuted;
+      ctx.font = '400 32px EditSans, "Microsoft YaHei", sans-serif';
+      wrapText(ctx, scene.subline, contentW, 2).forEach((l, i) =>
+        ctx.fillText(l, padX, 980 + i * 50)
+      );
+    }
+
+    // 极克制单细线平滑声波
+    ctx.save();
+    ctx.strokeStyle = theme.accent;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let x = 0; x <= contentW; x += 6) {
+      const norm = x / contentW;
+      const env = Math.sin(norm * Math.PI);
+      const y = 1320 + Math.sin(norm * 22 + p * 8) * 32 * env;
+      if (x === 0) ctx.moveTo(padX + x, y);
+      else ctx.lineTo(padX + x, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  // 6. 瑞士金融杂志极细条形图（仅 8px 优雅细条，告别笨重游戏进度条）
+  if (type === 'bar_chart_autopsy') {
+    const baseY = 360 + driftY;
+    ctx.fillStyle = theme.textMuted;
+    ctx.font = '400 26px EditSans, "Microsoft YaHei", sans-serif';
+    ctx.fillText(scene.kicker || '数据解剖', padX, baseY);
+
+    ctx.fillStyle = theme.text;
+    ctx.font = '400 58px EditSerif, "SimSun", Georgia, serif';
+    wrapText(ctx, scene.headline || '', contentW, 2).forEach((l, i) =>
+      ctx.fillText(l, padX, baseY + 92 + i * 82)
     );
 
     const bars = (scene.bars || [
-      { label: '隐形支出项 A', value: 78, display: '31%' },
-      { label: '高频损耗项 B', value: 52, display: '18%' },
-      { label: '零散支出项 C', value: 36, display: '11%' },
+      { label: '核心损耗 A', value: 78, display: '31%' },
+      { label: '高频损耗 B', value: 52, display: '18%' },
+      { label: '零散损耗 C', value: 36, display: '11%' },
     ]).slice(0, 4);
 
     bars.forEach((b, i) => {
-      const by = 600 + i * 210;
-      const bp = easeOutExpo(clamp01((p - i * 0.12) * 2.2));
-      ctx.fillStyle = theme.text;
-      ctx.font = '500 34px DynSans, "Microsoft YaHei", sans-serif';
-      ctx.fillText(b.label, 84, by);
+      const by = 720 + i * 195;
+      const bp = easeOutQuart(clamp01((p - i * 0.1) * 2.3));
+
+      ctx.fillStyle = theme.textSecondary;
+      ctx.font = '400 30px EditSans, "Microsoft YaHei", sans-serif';
+      ctx.fillText(b.label, padX, by);
 
       ctx.textAlign = 'right';
-      ctx.fillStyle = i === 0 ? theme.accent : theme.textMuted;
-      ctx.font = '700 38px DynBold, "Microsoft YaHei", sans-serif';
-      ctx.fillText(b.display || `${b.value}%`, W - 84, by);
+      ctx.fillStyle = i === 0 ? theme.text : theme.textMuted;
+      ctx.font = '500 34px EditSans, "Microsoft YaHei", sans-serif';
+      ctx.fillText(b.display || `${b.value}%`, W - padX, by);
       ctx.textAlign = 'left';
 
-      // 底槽
-      drawRoundRect(ctx, 84, by + 28, W - 168, 48, 12);
-      ctx.fillStyle = theme.surface;
+      // 极细 8px 底轨
+      drawRoundRect(ctx, padX, by + 32, contentW, 8, 4);
+      ctx.fillStyle = theme.border;
       ctx.fill();
 
-      // 动态生长数据条
+      // 极细 8px 生长数据条
       const pct = Math.max(0.08, Math.min(1, Number(b.value || 50) / 100));
-      drawRoundRect(ctx, 84, by + 28, (W - 168) * pct * bp, 48, 12);
+      drawRoundRect(ctx, padX, by + 32, contentW * pct * bp, 8, 4);
       ctx.fillStyle = i === 0 ? theme.accent : theme.textMuted;
       ctx.fill();
     });
     return;
   }
 
-  // 7. 逐条拆解与核验打钩卡片镜（或嵌入产品图）
+  // 7. 极简清单 / 实景图展示（无厚边框盒子，纯留白细分割线）
   if (type === 'checklist_cards' || type === 'spotlight_hero') {
-    ctx.fillStyle = theme.accent;
-    ctx.font = '600 32px DynBold, "Microsoft YaHei", sans-serif';
-    ctx.fillText(scene.kicker || '核心能力', 84, 280);
+    const baseY = 340 + driftY;
+    ctx.fillStyle = theme.textMuted;
+    ctx.font = '400 26px EditSans, "Microsoft YaHei", sans-serif';
+    ctx.fillText(scene.kicker || '核心能力', padX, baseY);
 
     ctx.fillStyle = theme.text;
-    ctx.font = '700 60px DynBold, "Microsoft YaHei", sans-serif';
-    wrapText(ctx, scene.headline || '', W - 168, 2).forEach((l, i) =>
-      ctx.fillText(l, 84, 370 + i * 78)
+    ctx.font = '400 60px EditSerif, "SimSun", Georgia, serif';
+    wrapText(ctx, scene.headline || '', contentW, 2).forEach((l, i) =>
+      ctx.fillText(l, padX, baseY + 94 + i * 84)
     );
 
-    let cursorY = 540;
+    let cursorY = 620;
     if (type === 'spotlight_hero' && heroImg) {
-      const boxH = 480;
+      const boxH = 440;
       ctx.save();
-      drawRoundRect(ctx, 84, cursorY, W - 168, boxH, 24);
+      drawRoundRect(ctx, padX, cursorY, contentW, boxH, 16);
       ctx.clip();
-      const s = 1 + 0.05 * p;
-      const iw = W - 168;
+      const s = 1 + 0.035 * p;
       ctx.translate(W / 2, cursorY + boxH / 2);
       ctx.scale(s, s);
-      ctx.drawImage(heroImg, -iw / 2, -boxH / 2, iw, boxH);
+      ctx.drawImage(heroImg, -contentW / 2, -boxH / 2, contentW, boxH);
       ctx.restore();
       ctx.strokeStyle = theme.border;
-      ctx.lineWidth = 2;
-      drawRoundRect(ctx, 84, cursorY, W - 168, boxH, 24);
+      ctx.lineWidth = 1.5;
+      drawRoundRect(ctx, padX, cursorY, contentW, boxH, 16);
       ctx.stroke();
-      cursorY += boxH + 44;
+      cursorY += boxH + 64;
     }
 
     const items = (scene.items || [scene.subline || '过程清晰可控']).slice(0, 3);
     items.forEach((txt, i) => {
-      const cp = easeOutCubic(clamp01((p - i * 0.16) * 2.4));
-      const iy = cursorY + i * 195;
+      const cp = easeOutCubic(clamp01((p - i * 0.14) * 2.4));
+      const iy = cursorY + i * 175;
       ctx.save();
       ctx.globalAlpha = cp;
-      drawRoundRect(ctx, 84, iy + (1 - cp) * 30, W - 168, 160, 20);
-      ctx.fillStyle = theme.surface;
-      ctx.fill();
-      ctx.strokeStyle = theme.border;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      // 序号圆章
-      drawRoundRect(ctx, 120, iy + (1 - cp) * 30 + 48, 64, 64, 32);
-      ctx.fillStyle = theme.accentSoft;
-      ctx.fill();
-      ctx.fillStyle = theme.accent;
-      ctx.font = '700 30px DynBold, "Microsoft YaHei", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(`0${i + 1}`, 152, iy + (1 - cp) * 30 + 91);
-      ctx.textAlign = 'left';
+      ctx.fillStyle = theme.textMuted;
+      ctx.font = '400 24px EditSans, "Microsoft YaHei", sans-serif';
+      ctx.fillText(`0${i + 1}`, padX, iy + (1 - cp) * 16);
 
       ctx.fillStyle = theme.text;
-      ctx.font = '500 34px DynSans, "Microsoft YaHei", sans-serif';
-      wrapText(ctx, txt, W - 320, 2).forEach((l, li) =>
-        ctx.fillText(l, 212, iy + (1 - cp) * 30 + 72 + li * 48)
+      ctx.font = '400 34px EditSans, "Microsoft YaHei", sans-serif';
+      wrapText(ctx, txt, contentW - 80, 2).forEach((l, li) =>
+        ctx.fillText(l, padX + 64, iy + (1 - cp) * 16 + li * 50)
       );
+
+      ctx.fillStyle = theme.border;
+      ctx.fillRect(padX, iy + 118, contentW, 1);
       ctx.restore();
     });
     return;
   }
 
-  // 8. 品牌克制落版镜
+  // 8. Apple / igaoda 级极简落版（大留白衬线金句 + 1px 精致细边胶囊）
   ctx.textAlign = 'center';
   ctx.fillStyle = theme.text;
-  ctx.font = '700 72px DynSerif, DynBold, "Microsoft YaHei", serif';
-  wrapText(ctx, scene.headline || '以事实赢得信赖', W - 180, 2).forEach((l, i) =>
-    ctx.fillText(l, W / 2, 760 + slideY + i * 100)
+  ctx.font = '400 66px EditSerif, "SimSun", Georgia, serif';
+  wrapText(ctx, scene.headline || '以事实赢得信赖', W - 200, 2).forEach((l, i) =>
+    ctx.fillText(l, W / 2, 820 + driftY + i * 96)
   );
 
   if (scene.subline) {
     ctx.fillStyle = theme.textMuted;
-    ctx.font = '400 36px DynSans, "Microsoft YaHei", sans-serif';
-    ctx.fillText(scene.subline, W / 2, 990 + slideY);
+    ctx.font = '400 30px EditSans, "Microsoft YaHei", sans-serif';
+    ctx.fillText(scene.subline, W / 2, 1040 + driftY);
   }
 
   if (scene.ctaText) {
-    const pillW = Math.min(W - 180, Math.max(420, scene.ctaText.length * 42 + 120));
-    drawRoundRect(ctx, (W - pillW) / 2, 1110 + slideY, pillW, 96, 48);
+    const pillW = Math.min(W - 220, Math.max(360, scene.ctaText.length * 36 + 110));
+    drawRoundRect(ctx, (W - pillW) / 2, 1130 + driftY, pillW, 78, 39);
+    ctx.strokeStyle = theme.text;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
     ctx.fillStyle = theme.text;
-    ctx.fill();
-    ctx.fillStyle = theme.bg;
-    ctx.font = '600 36px DynBold, "Microsoft YaHei", sans-serif';
-    ctx.fillText(scene.ctaText, W / 2, 1171 + slideY);
+    ctx.font = '500 30px EditSans, "Microsoft YaHei", sans-serif';
+    ctx.fillText(scene.ctaText, W / 2, 1180 + driftY);
   }
   ctx.textAlign = 'left';
 }
 
 /**
- * 渲染完全由 AI 导演动态编排的 1080×1920 MP4 短片（零外部视频 API 费用，每一支都独一无二！）
+ * 渲染极简高级 1080×1920 动态导演 MP4（零外部视频 API 费用）
  */
 export async function renderDynamicDirectorVideo({
   productName = 'FlowPilot',
@@ -808,7 +779,6 @@ export async function renderDynamicDirectorVideo({
 
   const voiceName = voiceStyle === 'female' ? 'zh-CN-XiaoxiaoNeural' : 'zh-CN-YunxiNeural';
 
-  // 1. 为每个动态镜头合成去静音配音，并精确同步画面时长（前 80ms 呼吸 + 人声 + 后 140ms 气口）
   const LEAD_IN_SEC = 0.08;
   const TRAIL_OUT_SEC = 0.14;
   const cueFiles = [];
@@ -832,7 +802,6 @@ export async function renderDynamicDirectorVideo({
     }
   }
 
-  // 计算每镜起止时间轴
   const timeline = [];
   let acc = 0;
   for (let i = 0; i < scenes.length; i++) {
@@ -842,7 +811,6 @@ export async function renderDynamicDirectorVideo({
   const totalDuration = acc;
   const totalFrames = Math.ceil(totalDuration * FPS);
 
-  // 2. 加载首张可用产品实景图（如有）
   let heroImg = null;
   if (images?.[0]) {
     try {
@@ -852,13 +820,13 @@ export async function renderDynamicDirectorVideo({
     }
   }
 
-  // 3. 合成匹配当前主题 BPM 的极简氛围音轨 + 混音旁白
-  const bgmPath = path.join(workDir, 'bgm.wav');
-  generateRhythmTrackWav(bgmPath, totalDuration, plan?.bpm || theme.bpm || 116);
+  // 极简柔和环境氛围和弦铺底（彻底告别机械电子鼓）
+  const bgmPath = path.join(workDir, 'ambient.wav');
+  generateAmbientPadWav(bgmPath, totalDuration);
 
   const mixedAudioPath = path.join(workDir, 'mixed.aac');
   const ffmpegInputs = ['-i', bgmPath];
-  const filterParts = ['[0:a]volume=0.55[bgm]'];
+  const filterParts = ['[0:a]volume=0.7[bgm]'];
   const mixLabels = ['[bgm]'];
   cueFiles.forEach((cf, k) => {
     ffmpegInputs.push('-i', cf.mp3Path);
@@ -874,9 +842,8 @@ export async function renderDynamicDirectorVideo({
     { stdio: 'ignore' }
   );
 
-  // 4. 逐帧通过 Canvas 渲染原始 RGBA 管道直推 FFmpeg 压制 H.264 1080×1920 MP4
   const safeName = (productName || 'flowpilot').replace(/[^a-zA-Z0-9\u4e00-\u9fa5_-]/g, '').slice(0, 18) || 'flowpilot';
-  const fileName = `${safeName}_${plan?.visualTheme || 'dynamic'}_${Date.now()}.mp4`;
+  const fileName = `${safeName}_${plan?.visualTheme || 'minimal'}_${Date.now()}.mp4`;
   const outMp4Path = path.join(GENERATED_VIDEOS_DIR, fileName);
 
   const canvas = createCanvas(W, H);
@@ -907,7 +874,7 @@ export async function renderDynamicDirectorVideo({
       '-preset',
       'veryfast',
       '-crf',
-      '23',
+      '22',
       '-pix_fmt',
       'yuv420p',
       '-c:a',
@@ -939,14 +906,13 @@ export async function renderDynamicDirectorVideo({
     ctx.clearRect(0, 0, W, H);
     drawBackdrop(ctx, theme, productName, curIdx, timeline.length, localP);
 
-    // 镜头进场 0.14s 丝滑微淡入，消除切镜时的生硬感并与人声开口同步
     const sceneTime = t - item.start;
-    const fadeInAlpha = clamp01(sceneTime / 0.14);
+    const fadeInAlpha = clamp01(sceneTime / 0.16);
     ctx.save();
     ctx.globalAlpha = fadeInAlpha;
     drawSceneModule(ctx, item.scene, theme, localP, heroImg);
     if (item.scene.type !== 'kinetic_flash') {
-      drawBottomCaption(ctx, theme, item.scene.caption || item.scene.voiceover);
+      drawMinimalCaption(ctx, theme, item.scene.caption || item.scene.voiceover);
     }
     ctx.restore();
 
@@ -965,7 +931,6 @@ export async function renderDynamicDirectorVideo({
     });
   });
 
-  // 清理本次临时目录
   try {
     fs.rmSync(workDir, { recursive: true, force: true });
   } catch {

@@ -37,11 +37,11 @@ const THEME_PREVIEW_STYLE: Record<
   DynamicVisualTheme,
   { name: string; bg: string; fg: string; accent: string }
 > = {
-  swiss_editorial: { name: '瑞士白纸编辑部', bg: '#F6F4EF', fg: '#111318', accent: '#B91C1C' },
-  kinetic_bw: { name: '高频黑白撞击', bg: '#09090B', fg: '#FFFFFF', accent: '#FFFFFF' },
-  warm_documentary: { name: '暖调胶片微纪录', bg: '#181411', fg: '#F5EFE6', accent: '#E0A86E' },
-  data_terminal: { name: '冷峻数据解剖室', bg: '#0D1117', fg: '#F0F6FC', accent: '#34D399' },
-  obsidian_keynote: { name: '暗夜发布会影棚', bg: '#07080A', fg: '#FAFAFA', accent: '#F59E0B' },
+  swiss_editorial: { name: '冷白纸感编辑部', bg: '#F8F9FB', fg: '#111318', accent: '#B4432F' },
+  kinetic_bw: { name: '极简黑白杂志快切', bg: '#FAFAFB', fg: '#111318', accent: '#111318' },
+  warm_documentary: { name: '暖象牙微纪录片', bg: '#FAF8F4', fg: '#181614', accent: '#8C6239' },
+  data_terminal: { name: '极夜冷灰数据室', bg: '#101216', fg: '#F4F5F7', accent: '#E2E6EF' },
+  obsidian_keynote: { name: '静谧曜石发布厅', bg: '#0E0F12', fg: '#F5F6F8', accent: '#D4B47C' },
 };
 
 export const DynamicVideoStudio: React.FC<DynamicVideoStudioProps> = ({

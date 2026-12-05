@@ -1,7 +1,7 @@
 {
   "mode": "offline",
   "model": "gemini-4-hydrogen",
-  "generatedAt": "2026/12/5 20:23:16",
+  "generatedAt": "2026/12/5 21:51:26",
   "summary": {
     "avgScore": 100,
     "passCount": 5,
@@ -9,7 +9,7 @@
   },
   "negativeProbe": {
     "blocked": true,
-    "score": 20,
+    "score": 40,
     "hits": [
       "家人们谁懂啊",
       "家人们",
@@ -21,6 +21,42 @@
       "绝对第一",
       "100%有效",
       "闭眼冲"
+    ]
+  },
+  "factGroundingProbe": {
+    "blocked": true,
+    "score": 75,
+    "violations": [
+      {
+        "type": "unverified_announcement",
+        "phrase": "官方专题已上线",
+        "reason": "杜撰官方专题上线：客户提供的官网/材料中未提及「官方专题已上线」"
+      },
+      {
+        "type": "unverified_announcement",
+        "phrase": "体验入口已上线",
+        "reason": "杜撰官网新入口上线：客户提供的官网/材料中未提及「体验入口已上线」"
+      },
+      {
+        "type": "fabricated_case",
+        "phrase": "抽检 30 份",
+        "reason": "未经客户提供的抽检样本量：客户材料中未提供「抽检 30 份」"
+      },
+      {
+        "type": "fabricated_case",
+        "phrase": "调研样本量 4820 例",
+        "reason": "未经客户提供的调研样本量：客户材料中未提供「调研样本量 4820 例」"
+      },
+      {
+        "type": "fabricated_case",
+        "phrase": "Zhang et al. (2025)",
+        "reason": "虚构英文文献作者样本：客户材料中未提供「Zhang et al. (2025)」"
+      },
+      {
+        "type": "unverified_metric",
+        "phrase": "42%",
+        "reason": "未核实百分比数据：「42%」未在客户提供的材料中出现，禁止自行编造"
+      }
     ]
   },
   "cases": [
@@ -38,11 +74,18 @@
         "score": 100,
         "passed": true,
         "bannedHits": [],
+        "factCheck": {
+          "passed": true,
+          "scoreDeduction": 0,
+          "violations": [],
+          "summary": "已通过事实边界核验：未发现超出客户材料范围的杜撰专题、活动或虚构数据"
+        },
         "checks": {
           "hasWebsiteArticle": true,
           "hasSlides": true,
           "hasDouyinScenes": true,
-          "eventBound": true
+          "eventBound": true,
+          "factGrounded": true
         }
       }
     },
@@ -60,11 +103,18 @@
         "score": 100,
         "passed": true,
         "bannedHits": [],
+        "factCheck": {
+          "passed": true,
+          "scoreDeduction": 0,
+          "violations": [],
+          "summary": "已通过事实边界核验：未发现超出客户材料范围的杜撰专题、活动或虚构数据"
+        },
         "checks": {
           "hasWebsiteArticle": true,
           "hasSlides": true,
           "hasDouyinScenes": true,
-          "eventBound": true
+          "eventBound": true,
+          "factGrounded": true
         }
       }
     },
@@ -82,11 +132,18 @@
         "score": 100,
         "passed": true,
         "bannedHits": [],
+        "factCheck": {
+          "passed": true,
+          "scoreDeduction": 0,
+          "violations": [],
+          "summary": "已通过事实边界核验：未发现超出客户材料范围的杜撰专题、活动或虚构数据"
+        },
         "checks": {
           "hasWebsiteArticle": true,
           "hasSlides": true,
           "hasDouyinScenes": true,
-          "eventBound": true
+          "eventBound": true,
+          "factGrounded": true
         }
       }
     },
@@ -104,11 +161,18 @@
         "score": 100,
         "passed": true,
         "bannedHits": [],
+        "factCheck": {
+          "passed": true,
+          "scoreDeduction": 0,
+          "violations": [],
+          "summary": "已通过事实边界核验：未发现超出客户材料范围的杜撰专题、活动或虚构数据"
+        },
         "checks": {
           "hasWebsiteArticle": true,
           "hasSlides": true,
           "hasDouyinScenes": true,
-          "eventBound": true
+          "eventBound": true,
+          "factGrounded": true
         }
       }
     },
@@ -126,11 +190,18 @@
         "score": 100,
         "passed": true,
         "bannedHits": [],
+        "factCheck": {
+          "passed": true,
+          "scoreDeduction": 0,
+          "violations": [],
+          "summary": "已通过事实边界核验：未发现超出客户材料范围的杜撰专题、活动或虚构数据"
+        },
         "checks": {
           "hasWebsiteArticle": true,
           "hasSlides": true,
           "hasDouyinScenes": true,
-          "eventBound": true
+          "eventBound": true,
+          "factGrounded": true
         }
       }
     }

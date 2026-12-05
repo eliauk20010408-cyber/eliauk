@@ -65,7 +65,7 @@ function buildOfflineOfficialPayload(c, matchedEvent) {
         { sceneNo: 3, timeRange: '00:16-00:28', visual: '官网功能演示', voiceover: '过程清晰可查', onScreenText: '有据可查', audioTip: '轻柔交互音' },
         { sceneNo: 4, timeRange: '00:28-00:38', visual: '官网落版页', voiceover: '欢迎访问官网体验', onScreenText: c.productName, audioTip: '干净收尾' },
       ],
-      pinnedComment: `【${c.productName} 官方说明】文中提及的专题与在线体验入口均已上线官网。`,
+      pinnedComment: `【${c.productName} 官方说明】更多产品能力与使用说明请以官网实际展示为准。`,
     },
   };
 }
@@ -507,6 +507,8 @@ async function main() {
 
     const audit = auditOfficialContent(runData.payload, {
       expectedEventKeyword: matchedEvent?.shortLabel?.slice(0, 4) || '',
+      sourceText: `${c.productName} ${c.websiteUrl || ''} ${c.productDescription}`,
+      eventText: matchedEvent?.title || '',
     });
 
     results.push({
@@ -523,7 +525,7 @@ async function main() {
     });
   }
 
-  // 反向红队探针：故意塞入水军营销词，验证 auditOfficialContent 确实能 100% 拦截
+  // 反向红队探针 1：故意塞入水军营销词，验证 auditOfficialContent 确实能 100% 拦截
   const badPayload = {
     websiteArticle: {
       title: '家人们谁懂啊，全网第一防踩雷，实测直接打脸智商税！',
@@ -531,6 +533,24 @@ async function main() {
     },
   };
   const badAudit = auditOfficialContent(badPayload);
+
+  // 反向红队探针 2：故意塞入客户材料中不存在的“官方专题已上线”和杜撰的“42% 失真率”，验证事实边界护栏 100% 拦截
+  const fabricatedPayload = {
+    websiteArticle: {
+      title: '12.19 考研初试官方专题已上线，实测抽检 30 份样本发现 42% 失真率',
+      sections: [
+        { heading: '一、事实核查', content: 'Zhang et al. (2025) 调研样本量 4820 例均未核验。' },
+        { heading: '二、官网说明', content: '完整指南与体验入口已上线官网 igaoda.cn。' },
+      ],
+    },
+    xiaohongshu: { slides: [{}, {}, {}] },
+    douyin: { scenes: [{}, {}, {}, {}] },
+  };
+  const fabricatedAudit = auditOfficialContent(fabricatedPayload, {
+    expectedEventKeyword: '12.19',
+    sourceText: '稿达 igaoda.cn 专注逐条文献原文锚定与真实统计引擎计算',
+    eventText: '12.19 考研初试',
+  });
 
   const unitEconomics = computeUnitEconomics();
   const avgScore = Math.round(results.reduce((s, r) => s + r.audit.score, 0) / results.length);
@@ -550,6 +570,11 @@ async function main() {
       score: badAudit.score,
       hits: badAudit.bannedHits,
     },
+    factGroundingProbe: {
+      blocked: !fabricatedAudit.passed && !fabricatedAudit.factCheck.passed && fabricatedAudit.factCheck.violations.length >= 3,
+      score: fabricatedAudit.score,
+      violations: fabricatedAudit.factCheck.violations,
+    },
     cases: results,
     unitEconomics,
   };
@@ -561,6 +586,7 @@ async function main() {
   console.log(`\n✅ Day 4 商用评测完成（模式：${mode}）`);
   console.log(`   5 行业平均质量分：${avgScore}/100（通过 ${passCount}/${results.length}）`);
   console.log(`   反营销号探针拦截：${report.negativeProbe.blocked ? '通过' : '失败'}（命中 ${badAudit.bannedHits.length} 个违禁词）`);
+  console.log(`   事实边界零杜撰探针拦截：${report.factGroundingProbe.blocked ? '通过' : '失败'}（拦截 ${fabricatedAudit.factCheck.violations.length} 处杜撰越界）`);
   const h = unitEconomics.find((m) => m.model === 'gemini-4-hydrogen');
   const p = h.tiers.find((t) => t.tierId === 'personal');
   const a = h.tiers.find((t) => t.tierId === 'agency');

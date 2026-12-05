@@ -1,4 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
+import { auditFactGrounding } from './factGuard.mjs';
 
 const DEFAULT_TIMEOUT_MS = 45_000;
 const DEFAULT_MAX_RETRIES = 2;
@@ -176,7 +177,10 @@ const BANNED_MARKETING_TERMS = [
   '血泪避坑',
 ];
 
-export function auditOfficialContent(payload, { expectedEventKeyword = '' } = {}) {
+export function auditOfficialContent(
+  payload,
+  { expectedEventKeyword = '', sourceText = '', eventText = '' } = {}
+) {
   const flatText = JSON.stringify(payload || {});
   const hits = BANNED_MARKETING_TERMS.filter((term) => flatText.includes(term));
 
@@ -189,23 +193,32 @@ export function auditOfficialContent(payload, { expectedEventKeyword = '' } = {}
   const hasDouyinScenes = Array.isArray(payload?.douyin?.scenes) && payload.douyin.scenes.length >= 4;
   const eventBound = expectedEventKeyword ? flatText.includes(expectedEventKeyword) : true;
 
-  // 100 分制商用质量分：结构完整 40 分 + 无营销号/极限词 40 分 + 现实节点融入 20 分
+  // 事实边界交叉核验（严禁替客户杜撰官网不存在的专题、活动、实测数字或虚构样本）
+  const factCheck = auditFactGrounding(payload, {
+    sourceText,
+    eventText: eventText || expectedEventKeyword,
+  });
+
+  // 100 分制商用质量分：结构完整 35 分 + 无营销号/极限词 25 分 + 事实边界零杜撰 25 分 + 现实节点融入 15 分
   let score = 0;
-  if (hasWebsiteArticle) score += 16;
-  if (hasSlides) score += 12;
-  if (hasDouyinScenes) score += 12;
-  score += Math.max(0, 40 - hits.length * 15);
-  if (eventBound) score += 20;
+  if (hasWebsiteArticle) score += 13;
+  if (hasSlides) score += 11;
+  if (hasDouyinScenes) score += 11;
+  score += Math.max(0, 25 - hits.length * 15);
+  score += Math.max(0, 25 - factCheck.scoreDeduction);
+  if (eventBound) score += 15;
 
   return {
     score,
-    passed: score >= 85 && hits.length === 0,
+    passed: score >= 85 && hits.length === 0 && factCheck.passed,
     bannedHits: hits,
+    factCheck,
     checks: {
       hasWebsiteArticle,
       hasSlides,
       hasDouyinScenes,
       eventBound,
+      factGrounded: factCheck.passed,
     },
   };
 }

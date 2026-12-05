@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { RefreshCw, Film, Download, Mic, Clapperboard } from 'lucide-react';
+import { RefreshCw, Film, Download, Mic, Clapperboard, ShieldCheck, AlertTriangle } from 'lucide-react';
 import {
   AppleVoiceStyle,
   DynamicSceneType,
@@ -19,6 +19,12 @@ interface DynamicVideoStudioProps {
   availableImages: string[];
   apiKey?: string;
   textModel?: string;
+}
+
+interface FactCheckResult {
+  passed: boolean;
+  summary: string;
+  violations: Array<{ type: string; phrase: string; reason: string }>;
 }
 
 const SCENE_TYPE_LABEL: Record<DynamicSceneType, string> = {
@@ -55,6 +61,7 @@ export const DynamicVideoStudio: React.FC<DynamicVideoStudioProps> = ({
   textModel,
 }) => {
   const [plan, setPlan] = useState<DynamicVideoPlan | null>(null);
+  const [factCheck, setFactCheck] = useState<FactCheckResult | null>(null);
   const [usedThemes, setUsedThemes] = useState<DynamicVisualTheme[]>([]);
   const [designing, setDesigning] = useState(false);
   const [voiceStyle, setVoiceStyle] = useState<AppleVoiceStyle>('male');
@@ -88,6 +95,7 @@ export const DynamicVideoStudio: React.FC<DynamicVideoStudioProps> = ({
         if (!resp.ok) throw new Error(data?.error || '导演分镜生成失败');
         const nextPlan: DynamicVideoPlan = data.plan;
         setPlan(nextPlan);
+        setFactCheck(data.factCheck || null);
         setUsedThemes((prev) => {
           const merged = [...prev, nextPlan.visualTheme];
           return merged.length >= 5 ? [nextPlan.visualTheme] : merged;
@@ -189,6 +197,23 @@ export const DynamicVideoStudio: React.FC<DynamicVideoStudioProps> = ({
                 <span className="rounded-full bg-[#f3f5f8] px-2.5 py-0.5 text-[12px] text-[#414654] tabular-nums">
                   {plan.scenes.length} 个动态原子镜 · {plan.bpm || 116} BPM
                 </span>
+                {factCheck && (
+                  <span
+                    title={factCheck.summary}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11.5px] ${
+                      factCheck.passed
+                        ? 'border-[#e4e6ec] bg-[#f8f9fb] text-[#414654]'
+                        : 'border-amber-200 bg-amber-50 text-amber-800'
+                    }`}
+                  >
+                    {factCheck.passed ? (
+                      <ShieldCheck className="h-3.5 w-3.5 text-[#111318]" />
+                    ) : (
+                      <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
+                    )}
+                    {factCheck.passed ? '事实边界已核验' : `发现 ${factCheck.violations.length} 处疑似超范围表述`}
+                  </span>
+                )}
               </div>
 
               <div className="flex items-center gap-1.5">
@@ -219,6 +244,17 @@ export const DynamicVideoStudio: React.FC<DynamicVideoStudioProps> = ({
         {error && (
           <div className="rounded-xl border border-red-200 bg-red-50/70 px-4 py-2.5 text-xs text-[#c92a3e]">
             {error}
+          </div>
+        )}
+
+        {factCheck && !factCheck.passed && factCheck.violations.length > 0 && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-[12px] text-amber-900">
+            <div className="font-medium">事实边界提醒：以下表述未在客户提供的材料中出现，建议修改后再渲染</div>
+            <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-[11.5px] text-amber-800">
+              {factCheck.violations.map((v, i) => (
+                <li key={i}>{v.reason}</li>
+              ))}
+            </ul>
           </div>
         )}
 

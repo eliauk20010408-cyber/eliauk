@@ -33,6 +33,11 @@ import {
 import { createRateLimiter } from './rateLimit.mjs';
 import { runBrandDailyDispatch, startDailyPushScheduler, cleanupOldVideos } from './scheduler.mjs';
 import { enforceDailyBudget, getBudgetSnapshot, recordBudgetSpend } from './budgetGuard.mjs';
+import {
+  FACT_GROUNDING_PROMPT_RULE,
+  auditFactGrounding,
+  extractClientFactBullets,
+} from './factGuard.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -246,6 +251,8 @@ app.post('/api/pushes', async (req, res) => {
     }
     const audit = auditOfficialContent(body.assets, {
       expectedEventKeyword: String(body.event_title || '').slice(0, 4),
+      sourceText: String(body.source_text || body.product_description || ''),
+      eventText: String(body.event_title || ''),
     });
     const push = await createPushRecord(
       {
@@ -362,6 +369,8 @@ app.post('/api/analyze', aiLimiter, enforceDailyBudget, async (req, res) => {
 1. 严禁写成“距离XX还有X天，我们产品有ABC功能，欢迎体验”的生硬拼盘八股文！
 2. 严禁营销号水军小号口吻（禁止“家人们”“智商税”“绝绝子”“评论区扣666”）。
 3. 必须以**品牌官方账号**身份堂堂正正发声，但每一条选题的**叙事结构、切入角度、表现手法必须截然不同**！
+
+${FACT_GROUNDING_PROMPT_RULE}
 
 ${eventSection}
 
@@ -513,6 +522,8 @@ app.post('/api/generate', aiLimiter, enforceDailyBudget, async (req, res) => {
    - 如果是“数据解剖”主题，官网稿就写成《核心反常识数据 → 账单/流程拆解 → 量化收益》，短视频就拍成《快节奏大字数据解剖片》！
 3. **让商品优点从具体事件细节里自然“长出来”**，而不是硬插一段说明书。
 4. 始终保持**品牌官方账号**的克制、真实与专业度，严禁营销号小号口吻与极限词。
+
+${FACT_GROUNDING_PROMPT_RULE}
 
 【品牌与现实节点】
 - 品牌/商品名称：${productName || '目标品牌'}
@@ -671,8 +682,14 @@ ${anglesText}
     const estimatedCostRmb = estimateCostRmb(model, inputTokens, outputTokens);
     recordBudgetSpend(estimatedCostRmb);
 
+    const factCheck = auditFactGrounding(assets, {
+      sourceText: `${productName} ${websiteUrl} ${insightSummary} ${productDescription}`,
+      eventText: eventDesc,
+    });
+
     res.json({
       assets,
+      factCheck,
       usage: {
         inputTokens,
         outputTokens,
@@ -795,10 +812,16 @@ app.post('/api/design-video-plan', aiLimiter, enforceDailyBudget, async (req, re
         primaryAngle,
         pickedTheme: picked,
       });
-      return res.json({ plan, isFallback: true });
+      const factCheck = auditFactGrounding(plan, {
+        sourceText: `${productName} ${websiteUrl} ${productDescription}`,
+        eventText: evShort,
+      });
+      return res.json({ plan, factCheck, isFallback: true });
     }
 
     const promptText = `你是一位顶级动态图形（Motion Graphics）视觉总导演，正在为「${productName || '目标品牌'}」原创一支 **1080×1920 竖屏短视频的完整视觉分镜程序剧本**。
+
+${FACT_GROUNDING_PROMPT_RULE}
 
 【绝对禁止模板化！】
 - 严禁把所有视频都做成同一种色调或同一种镜头顺序！
@@ -855,8 +878,13 @@ app.post('/api/design-video-plan', aiLimiter, enforceDailyBudget, async (req, re
 
     const cost = estimateCostRmb(model, inputTokens, outputTokens);
     recordBudgetSpend(cost);
+    const factCheck = auditFactGrounding(plan, {
+      sourceText: `${productName} ${websiteUrl} ${productDescription}`,
+      eventText: evShort,
+    });
     res.json({
       plan,
+      factCheck,
       usage: { inputTokens, outputTokens, estimatedCostRmb: cost, model },
     });
   } catch (err) {
@@ -866,62 +894,83 @@ app.post('/api/design-video-plan', aiLimiter, enforceDailyBudget, async (req, re
 });
 
 function buildOfflineDynamicPlan({ productName, siteHost, productDescription, evShort, primaryAngle, pickedTheme }) {
+  // 严格从客户提供的描述中提取真实要点，绝不替客户编造未提及的数据、专题、活动或虚构样本
+  const factBullets = extractClientFactBullets(productDescription, 4);
+  const f1 = factBullets[0] || `${productName} 围绕真实使用场景打磨核心流程`;
+  const f2 = factBullets[1] || '关键步骤清晰可查，减少人工反复核对';
+  const f3 = factBullets[2] || `更多产品能力与使用说明见 ${siteHost}`;
+
   const txt = `${productName} ${productDescription}`.toLowerCase();
   const isIgaoda = txt.includes('稿达') || txt.includes('溯源') || txt.includes('文献');
   const isCoffee = txt.includes('咖啡') || txt.includes('冰萃') || txt.includes('冷萃');
   const isFin = txt.includes('轻记') || txt.includes('账单') || txt.includes('记账');
 
+  // 仅当客户原文里明确出现某参数时才引用，绝不硬编未提供的数字
+  const has90s = /90\s*秒/.test(productDescription);
+  const has360g = /360\s*g/i.test(productDescription);
+  const has15Cups = /15\s*杯/.test(productDescription);
+  const has3Sec = /3\s*秒/.test(productDescription);
+  const hasFreeBasic = /基础版永久免费/.test(productDescription);
+
   if (pickedTheme === 'swiss_editorial') {
     return {
-      directorConcept: '深炭墨编辑部 · 朱砂红细线批注与对照实测风',
+      directorConcept: '深炭墨编辑部 · 朱砂红细线批注与机制对照风',
       visualTheme: 'swiss_editorial',
       visualThemeName: VISUAL_THEMES.swiss_editorial.name,
       bpm: 112,
       scenes: [
         {
           type: 'red_pen_proof',
-          kicker: `样本抽检 · ${evShort}`,
-          headline: isIgaoda ? '3 条 AI 参考文献，2 条查无此文' : `${evShort}最容易翻车的 3 处隐患`,
+          kicker: `机制核查 · ${evShort}`,
+          headline: isIgaoda ? '写稿交付前，最怕这三类失真隐患' : `${evShort}最容易返工的 3 个环节`,
           items: isIgaoda
-            ? ['Zhang et al. (2025)《管理评论》P.118 — 期刊无此文', '李明 (2024) 调研样本量 4820 例 — 数据系模型编造', '王华 (2023) 原文可查 — 符合规范']
-            : ['传统流程步骤割裂，临近截止反复返工', '人工肉眼核对耗费 70% 有效精力', '缺乏标准沉淀，交付质量极不稳定'],
-          stampText: isIgaoda ? '查无此文' : '高危返工',
+            ? [
+                '仅靠模型记忆拼凑引文 — 缺少原始出处锚定',
+                '直接由对话模型估算数字 — 未经真实统计计算',
+                '逐条绑定原文 + 核验门禁 — 符合严谨交付规范',
+              ]
+            : [
+                '流程步骤分散割裂，临近截止反复返工',
+                '依赖人工逐项核对，耗时且容易遗漏',
+                f1,
+              ],
+          stampText: isIgaoda ? '未核验' : '易返工',
           voiceover: isIgaoda
-            ? `抽检 ${evShort} 热门速成综述，看起来天衣无缝的引文，竟有四成在数据库查无此文。`
-            : `临近 ${evShort}，真正拖垮进度的往往不是难度，而是看不见的返工隐患。`,
-          caption: isIgaoda ? '抽检样本中，大量拼贴型假引文查无此文' : '把隐性返工扼杀在交付之前',
+            ? `临近 ${evShort}，写论文和报告最怕两件事：引文查不到原文，数字不是真实算出来的。`
+            : `临近 ${evShort}，真正拖垮进度的往往不是难度本身，而是反复返工。`,
+          caption: isIgaoda ? '严谨写作，先守住出处与计算两条底线' : '把隐性返工拦截在交付之前',
         },
         {
           type: 'split_versus',
-          kicker: '双方案现场对照',
-          headline: '把同一项真实任务交给两套流程',
+          kicker: '工作方式对照',
+          headline: '把同一项写作与核对任务交给两套流程',
           leftLabel: '传统 / 通用方式',
-          leftText: isIgaoda ? '靠概率背诵文献与心算数字，导师一查当场退稿' : '繁琐手工衔接，耗时漫长且极易出错',
+          leftText: isIgaoda ? '依赖概率生成文本，缺少原文溯源与计算验证' : '手工反复衔接核对，过程繁琐且难以复查',
           rightLabel: `${productName} 方案`,
-          rightText: isIgaoda ? '逐条绑定原始文献原文 + 真实统计引擎，未核验不交付' : '核心能力一步闭环，结果透明随时可复核',
+          rightText: isIgaoda ? '逐条绑定原始文献原文 + 真实统计引擎，未核验不交付' : f1,
           voiceover: isIgaoda
-            ? '稿达坚持引用逐条锚定原文，统计来自真实计算，没过核验门禁坚决不交付。'
-            : `换成 ${productName}，把最耗神的环节直接变成透明可控的标准流程。`,
-          caption: `${productName} · 以真实机制替代人工兜底`,
+            ? '稿达坚持引用逐条锚定原文，统计来自真实计算，没过核验门禁不予交付。'
+            : `换成 ${productName}，把核心环节变成清晰可控的标准流程。`,
+          caption: `${productName} · 以清晰机制减少人工兜底`,
         },
         {
           type: 'metric_boom',
-          kicker: '核心交付标准',
-          beforeMetric: isIgaoda ? '42% 失真率' : '数小时手工',
-          metric: isIgaoda ? '100% 溯源' : '一步直达',
-          headline: isIgaoda ? '每一条引用经得起抽查' : '把时间还给真正重要的判断',
-          subline: `${productName} · 为正式场合提供稳妥交付`,
+          kicker: '核心机制',
+          beforeMetric: isIgaoda ? '盲猜式生成' : '手工反复核对',
+          metric: isIgaoda ? '逐条可溯' : '清晰可控',
+          headline: isIgaoda ? '每一条引用都能回查原文' : '把时间留给真正重要的判断',
+          subline: `${productName} · ${f2}`,
           voiceover: isIgaoda
-            ? '从四成假引文风险到百分之百原文可溯，每一处出处都能一键直达。'
-            : `大幅压缩重复损耗，让你在 ${evShort} 从容收官。`,
-          caption: isIgaoda ? '逐条原文可查 · 真实计算引擎' : '高效稳妥 · 细节可控',
+            ? '不靠猜测，让每一处引用都有原始文献对应，每一组统计都来自真实计算。'
+            : `减少重复损耗，让你在 ${evShort} 阶段更从容。`,
+          caption: isIgaoda ? '原文可溯源 · 真实计算引擎' : '结构清晰 · 过程可复核',
         },
         {
           type: 'minimal_outro',
-          headline: isIgaoda ? '让每一次交付，有据可查' : `${productName}，用事实赢得信赖`,
-          subline: `${evShort}官方专题已上线`,
+          headline: isIgaoda ? '让每一次交付，有据可查' : `${productName}，用清晰机制交付`,
+          subline: `${productName} · 产品说明与体验`,
           ctaText: `访问 ${siteHost}`,
-          voiceover: `访问 ${siteHost}，用你手头的真实材料亲自验证。`,
+          voiceover: `了解更多产品机制，欢迎访问 ${siteHost}。`,
           caption: siteHost,
         },
       ],
@@ -938,43 +987,43 @@ function buildOfflineDynamicPlan({ productName, siteHost, productDescription, ev
         {
           type: 'clock_scene',
           clockText: isCoffee ? '06:15 AM' : '23:10 PM',
-          headline: isCoffee ? '寒冬早六点，外卖还没开门' : `临近 ${evShort}，书桌前的最后一道关`,
-          subline: isCoffee ? '不想再提前 12 小时把壶塞进冰箱' : primaryAngle.slice(0, 26),
+          headline: isCoffee ? '清晨赶早，想喝一杯现萃冷萃' : `临近 ${evShort}，书桌前的收尾时刻`,
+          subline: isCoffee ? '不必提前一整晚在冰箱等待浸泡' : primaryAngle.slice(0, 26),
           voiceover: isCoffee
-            ? `凌晨六点十五分，距离 ${evShort} 越来越近，外卖没开门，传统冷萃又忘了提前泡。`
-            : `深夜十一点，距离 ${evShort} 的截止线越来越近，此刻最需要的是可靠而不是花哨。`,
-          caption: isCoffee ? '06:15 AM · 书桌微纪录' : `23:10 PM · ${evShort}真实切片`,
+            ? `清晨六点十五分，临近 ${evShort} 赶早出发，想要一杯顺滑冰冷萃又不想漫长等待。`
+            : `深夜十一点，距离 ${evShort} 越来越近，此刻最需要的是可靠与省心。`,
+          caption: isCoffee ? '06:15 AM · 随行时刻' : `23:10 PM · ${evShort}日常切片`,
         },
         {
           type: 'metric_boom',
-          kicker: isCoffee ? '微压真空提速 480 倍' : '效率物理压缩',
-          beforeMetric: isCoffee ? '12 小时冷藏' : '反复人工返工',
-          metric: isCoffee ? '90 秒' : '一次过审',
-          headline: isCoffee ? '普通冰水加粉，现萃丝滑冷萃' : `${productName} 让高压节点从容不迫`,
-          subline: isCoffee ? '360g 轻量静音，满电连做 15 杯' : '核心能力直击关键瓶颈，减少情绪内耗',
-          voiceover: isCoffee
-            ? '冰萃 Go 用微压真空技术，把十二小时冷萃压缩到九十秒，丝滑不苦。'
-            : `${productName} 把最容易出错的繁琐步骤前置为清晰可控的标准。`,
-          caption: isCoffee ? '12 小时 → 90 秒低温现萃' : `${productName} · 稳妥交付`,
+          kicker: isCoffee ? '低温快速萃取' : '核心能力聚焦',
+          beforeMetric: isCoffee ? '漫长冷藏浸泡' : '繁琐手工返工',
+          metric: isCoffee && has90s ? '90 秒' : '一步直达',
+          headline: isCoffee ? '冷水加粉，现萃顺滑冷萃' : `${productName} 让高压节点更从容`,
+          subline:
+            isCoffee && has360g && has15Cups
+              ? '360g 轻量随行，满电可做 15 杯'
+              : f1,
+          voiceover:
+            isCoffee && has90s
+              ? `用 ${productName}，冷水加粉九十秒现萃，随时喝到顺滑冰冷萃。`
+              : `${productName} 把容易出错的环节整理为清晰可控的步骤。`,
+          caption: isCoffee && has90s ? '90 秒低温现萃' : `${productName} · 稳妥交付`,
         },
         {
           type: 'checklist_cards',
-          kicker: '真实日常细节',
-          headline: isCoffee ? '从自习室到高铁小桌板' : `${productName} 的三处实在体验`,
-          items: isCoffee
-            ? ['360g 如一瓶矿泉水，装进背包零负担', '不绑定高价胶囊，自选精品豆单杯约 3 元', '双层保冰杯身，30 秒清水冲净无死角']
-            : ['直击当下高频痛点，零多余复杂步骤', '过程与结果清晰可复核，拒绝黑盒冒险', `完整说明与入口已在 ${siteHost} 公开`],
-          voiceover: isCoffee
-            ? '三百六十克随行机身，不绑胶囊单杯约三元，随时拥有精品馆口感。'
-            : `每一处细节都围绕真实场景打磨，开箱即可融入你的日常节奏。`,
-          caption: isCoffee ? '360g · 续航 15 杯 · 单杯约 ¥3' : '细节经得起日常检验',
+          kicker: '产品真实要点',
+          headline: isCoffee ? '从通勤包到书桌都能随手用' : `${productName} 的核心特点`,
+          items: [f1, f2, f3],
+          voiceover: `所有特点均围绕真实日常场景打磨，让使用过程更顺手、更可控。`,
+          caption: `${productName} · 真实场景打磨`,
         },
         {
           type: 'minimal_outro',
-          headline: isCoffee ? '90 秒，随时清醒开局' : `${productName}，陪你稳步前行`,
-          subline: `${productName} 官方出品`,
+          headline: isCoffee && has90s ? '90 秒，随时清醒开局' : `${productName}，陪你稳步推进`,
+          subline: `${productName} 产品信息`,
           ctaText: siteHost,
-          voiceover: `了解 ${productName} 更多真实细节，欢迎访问 ${siteHost}。`,
+          voiceover: `了解 ${productName} 更多产品信息，欢迎访问 ${siteHost}。`,
           caption: siteHost,
         },
       ],
@@ -983,105 +1032,90 @@ function buildOfflineDynamicPlan({ productName, siteHost, productDescription, ev
 
   if (pickedTheme === 'data_terminal') {
     return {
-      directorConcept: '冷峻数据解剖终端 · 动态生长柱状图对比风',
+      directorConcept: '极夜冷灰数据室 · 流程拆解与结构对比风',
       visualTheme: 'data_terminal',
       visualThemeName: VISUAL_THEMES.data_terminal.name,
       bpm: 118,
       scenes: [
         {
           type: 'kinetic_flash',
-          kicker: `DATA AUTOPSY · ${evShort}`,
-          words: isFin ? ['1,420 笔流水', '钱去哪了？', '3 秒拆穿真相'] : [`${evShort}`, '时间都耗在哪？', '用数据拆给你看'],
+          kicker: `FLOW CHECK · ${evShort}`,
+          words: isFin ? ['零散账单', '手动汇总太慢', '试试自动归类'] : [`${evShort}`, '精力耗在哪？', '拆解核心流程'],
           voiceover: isFin
-            ? '翻开全年一千四百二十笔零碎消费，钱到底被谁悄悄花掉了？三秒拆穿真相。'
-            : `临近 ${evShort}，时间究竟是被什么悄悄吞噬的？我们直接用数据拆开看。`,
+            ? '面对散落在各处的日常账单，手动整理费时费力，用清晰工具自动归类更省心。'
+            : `临近 ${evShort}，先把最耗费精力的环节拆开理清。`,
         },
         {
-          type: 'bar_chart_autopsy',
-          kicker: isFin ? '隐形吞金兽分布' : '隐性耗时拆解',
-          headline: isFin ? '31% 支出藏在 40 元以下小额消费' : '传统流程 70% 精力耗在机械重复',
-          bars: isFin
-            ? [
-                { label: '高频外卖与即时饮品', value: 84, display: '14.8%' },
-                { label: '深夜零散情绪下单', value: 64, display: '11.2%' },
-                { label: '7 个忘关的自动续费', value: 46, display: '¥1,680/年' },
-              ]
-            : [
-                { label: '人工查证与反复核对', value: 86, display: '46%' },
-                { label: '格式排版与口径对齐', value: 62, display: '28%' },
-                { label: '真正的核心创意判断', value: 34, display: '26%' },
-              ],
-          voiceover: isFin
-            ? '吞掉三成支出的不是大件，而是忘关的七个自动续费和无数小额高频消费。'
-            : '真正消耗精力的往往不是思考本身，而是繁琐低效的重复核对与整理。',
-          caption: isFin ? '3 秒自动聚合全年隐形支出' : '识别隐性损耗，把精力还给核心思考',
+          type: 'checklist_cards',
+          kicker: '产品能力清单',
+          headline: `${productName} 提供的核心能力`,
+          items: [f1, f2, f3],
+          voiceover: `围绕真实工作与生活场景，${productName} 把繁琐整理变成清晰直观的步骤。`,
+          caption: `${productName} · 基于官方产品说明`,
         },
         {
           type: 'metric_boom',
-          kicker: `${productName} 实测提效`,
-          beforeMetric: isFin ? '手工拉表 2.5h' : '数小时重复工序',
-          metric: isFin ? '3.0 秒' : '1 步闭环',
-          headline: isFin ? '语音速记 + 账单秒级成图' : `${productName} 让流程清晰可控`,
-          subline: isFin ? '超预算前温和提醒 · 情侣室友共享 AA' : primaryAngle.slice(0, 28),
-          voiceover: isFin
-            ? '把微信支付宝账单丢进轻记，三秒自动分类成图，基础版永久免费。'
-            : `接入 ${productName} 后，繁琐工序一步闭环，结果透明可查。`,
-          caption: isFin ? '基础版永久免费 · 3 秒现金流体检' : `${productName} · 效率跃迁`,
+          kicker: `${productName} 关键特性`,
+          beforeMetric: isFin ? '手工逐笔拉表' : '多步重复核对',
+          metric: isFin && has3Sec ? '3 秒' : '一屏理清',
+          headline: isFin ? '快速归类，让每笔去向清晰可见' : `${productName} 让流程清晰可控`,
+          subline: isFin && hasFreeBasic ? '基础版永久免费 · 支持账单整理' : f2,
+          voiceover:
+            isFin && has3Sec
+              ? `${productName} 支持快速记录与账单整理，让日常收支一目了然。`
+              : `使用 ${productName}，让关键流程更透明、结果更易复核。`,
+          caption: isFin && hasFreeBasic ? '基础版永久免费' : `${productName} · 清晰可控`,
         },
         {
           type: 'minimal_outro',
-          headline: isFin ? '每一笔去向，清晰可控' : `${productName} · 数据与效率之选`,
-          subline: '官方在线体验已开放',
+          headline: isFin ? '每一笔去向，清晰可见' : `${productName} · 透明高效的工具选择`,
+          subline: `${productName} 官网说明`,
           ctaText: `访问 ${siteHost}`,
-          voiceover: `前往 ${siteHost}，三秒开启你的高效工作流。`,
+          voiceover: `前往 ${siteHost}，查看完整产品介绍。`,
           caption: siteHost,
         },
       ],
     };
   }
 
-  // kinetic_bw 或 obsidian_keynote：高频黑白闪切字效撞击大片
+  // kinetic_bw 或 obsidian_keynote：极简深色快切与聚焦展示
   return {
-    directorConcept: '高频黑白快剪撞击 · Apple Don’t Blink 节奏大片',
+    directorConcept: '极夜黑灰杂志快切 · 强节奏核心机制聚焦风',
     visualTheme: pickedTheme,
-    visualThemeName: VISUAL_THEMES[pickedTheme]?.name || '高频快剪',
-    bpm: 128,
+    visualThemeName: VISUAL_THEMES[pickedTheme]?.name || '极夜快切',
+    bpm: 124,
     scenes: [
       {
         type: 'kinetic_flash',
         kicker: `${productName} · ${evShort}`,
-        words: [evShort, '告别套路', '看真本事', productName],
-        voiceover: `${evShort}在即，告别空洞套路，直接看 ${productName} 的真本事。`,
+        words: [evShort, '少走弯路', '看清机制', productName],
+        voiceover: `${evShort}在即，告别空洞口号，直接看 ${productName} 的真实能力。`,
       },
       {
         type: 'split_versus',
-        kicker: '一秒看清差距',
+        kicker: '流程对照',
         headline: primaryAngle.slice(0, 22),
-        leftLabel: '旧体验',
-        leftText: '耗时、失控、反复返工',
+        leftLabel: '传统做法',
+        leftText: '步骤零散、反复返工、难以核对',
         rightLabel: productName,
-        rightText: '事实驱动、透明可控、一步直达',
-        voiceover: `对比旧流程的耗时与不确定性，${productName} 用清晰可控的标准直击核心。`,
-        caption: '对比即答案',
+        rightText: f1,
+        voiceover: `对比传统流程的反复返工，${productName} 用更清晰的机制直击核心。`,
+        caption: '机制决定体验',
       },
       {
         type: 'spotlight_hero',
-        kicker: '核心实力拆解',
-        headline: `为什么选择 ${productName}`,
-        items: [
-          '直击当下节点最真实的效率与质量痛点',
-          '关键环节可核查、可复算，拒绝黑盒盲猜',
-          `现已全面上线官网 ${siteHost}`,
-        ],
-        voiceover: `每一项能力都来自真实场景打磨，没有冗余噱头，只交付经得起检验的结果。`,
-        caption: `${productName} · 官方出品`,
+        kicker: '核心能力',
+        headline: `${productName} 的产品特点`,
+        items: [f1, f2, f3],
+        voiceover: `每一项能力都来自真实需求打磨，没有冗余噱头，聚焦清晰交付。`,
+        caption: `${productName} · 官方产品说明`,
       },
       {
         type: 'minimal_outro',
-        headline: `${productName}，让结果自己说话`,
-        subline: `${evShort} · 立即体验`,
+        headline: `${productName}，让过程清晰可控`,
+        subline: `${productName} · 官方网站`,
         ctaText: `访问 ${siteHost}`,
-        voiceover: `访问 ${siteHost}，现在就开始体验。`,
+        voiceover: `访问 ${siteHost}，了解更多产品信息。`,
         caption: siteHost,
       },
     ],

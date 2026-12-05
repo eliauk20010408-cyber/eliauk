@@ -4,6 +4,7 @@ import cron from 'node-cron';
 import { fetchWebsiteSnapshot } from './urlFetcher.mjs';
 import { getUpcomingRealWorldEvents } from './eventCalendar.mjs';
 import { callGeminiJson, validateAndNormalizeAssets, auditOfficialContent } from './aiClient.mjs';
+import { FACT_GROUNDING_PROMPT_RULE } from './factGuard.mjs';
 import { sendWebhookNotification, sendEmailNotification } from './notifier.mjs';
 import { GENERATED_VIDEOS_DIR } from './appleVideoRenderer.mjs';
 import {
@@ -43,24 +44,24 @@ function buildStructuredFallbackAssets(brand, ev, avoidAngles) {
           content: `${brand.product_description} 我们坚持以真实产品事实回应具体场景需求，不夸大、不渲染焦虑。`,
         },
         {
-          heading: '三、快速体验与官方支持路径',
-          content: `访问官方网站 ${siteHost} 即可体验完整功能与当前节点模板。如需团队协作或定制支持，欢迎通过官网官方通道联系。`,
+          heading: '三、官网说明与了解路径',
+          content: `访问官方网站 ${siteHost} 可查阅 ${brand.brand_name} 的产品功能介绍与使用方式。如需进一步了解，欢迎通过官网公开渠道联系。`,
         },
       ],
-      closingCta: `欢迎访问 ${siteHost} 体验 ${brand.brand_name}，祝当前阶段推进顺畅。`,
-      seoKeywords: [brand.brand_name, evShort, '官方指南', '效率工具'],
+      closingCta: `了解 ${brand.brand_name} 更多产品信息，欢迎访问 ${siteHost}。`,
+      seoKeywords: [brand.brand_name, evShort, '官方说明', '效率工具'],
     },
     xiaohongshu: {
-      titles: [{ title: `${evShort}在即：${brand.brand_name}官方核查指南`, reason: '结合真实节点，克制专业' }],
-      body: `距离 ${evTitle} 越来越近，${brand.brand_name} 整理了当前阶段最核心的三条交付建议，完整内容与体验入口已上线官网 ${siteHost}。`,
-      hashtags: [`#${brand.brand_name}`, `#${evShort.replace(/\s+/g, '')}`, '#官方专栏'],
+      titles: [{ title: `${evShort}在即：${brand.brand_name}实用核查建议`, reason: '结合真实节点，克制专业' }],
+      body: `临近 ${evTitle}，${brand.brand_name} 结合自身产品能力整理了当前阶段的核心交付要点，更多产品介绍可访问官网 ${siteHost} 查看。`,
+      hashtags: [`#${brand.brand_name}`, `#${evShort.replace(/\s+/g, '')}`, '#官方分享'],
       slides: [
         {
           pageType: 'cover',
-          kicker: `${evShort} · 官方发布`,
-          headline: `${evShort}高效交付指南`,
-          subline: `${brand.brand_name} 官方每日节点专题`,
-          bullets: ['基于最新官网产品事实', `官网入口：${siteHost}`],
+          kicker: `${evShort} · 官方分享`,
+          headline: `${evShort}高效交付清单`,
+          subline: `${brand.brand_name} 结合当前节点的实用梳理`,
+          bullets: ['严格基于客户官网产品事实', `官网：${siteHost}`],
           footerNote: `${brand.brand_name} 官方出品`,
         },
         {
@@ -86,18 +87,18 @@ function buildStructuredFallbackAssets(brand, ev, avoidAngles) {
     douyin: {
       hooks: [{ hook: `距离${evShort}已经很近了，越是关键节点，越需要稳定可靠的工具。`, visualTip: '干净桌面与日历特写', reason: '克制切入' }],
       estimatedSeconds: 36,
-      fullVoiceover: `距离${evTitle}已经很近了。在时间最紧张的窗口期，${brand.brand_name} 希望用清晰可靠的标准，帮你省去反复核对与返工的时间。完整指南与体验入口已上线官网 ${siteHost}。`,
-      jianyingText: `距离${evTitle}已经很近了\n越是时间紧张，越经不起返工\n${brand.brand_name} 以透明可控的标准陪你稳妥交付\n完整入口已上线 ${siteHost}`,
+      fullVoiceover: `临近${evTitle}，在时间紧张的窗口期，${brand.brand_name} 希望用清晰可靠的机制，帮你减少反复核对与返工。更多产品说明欢迎访问 ${siteHost}。`,
+      jianyingText: `临近${evTitle}\n越是时间紧张，越经不起返工\n${brand.brand_name} 以清晰可控的机制陪你稳妥交付\n产品说明见 ${siteHost}`,
       scenes: [
         { sceneNo: 1, timeRange: '00:00-00:06', visual: '桌面日历特写', voiceover: `临近${evTitle}`, onScreenText: evShort, audioTip: '极简钢琴' },
         { sceneNo: 2, timeRange: '00:06-00:16', visual: '真实办公/学习痛点画面', voiceover: '告别最后关头反复返工', onScreenText: '减少隐性损耗', audioTip: '平稳推进' },
         { sceneNo: 3, timeRange: '00:16-00:28', visual: `${brand.brand_name} 官网界面高清演示`, voiceover: '过程清晰、结果可核查', onScreenText: '事实驱动', audioTip: '轻柔交互音' },
-        { sceneNo: 4, timeRange: '00:28-00:36', visual: `品牌官网 ${siteHost} 落版`, voiceover: `访问 ${siteHost} 立即体验`, onScreenText: siteHost, audioTip: '干净收尾' },
+        { sceneNo: 4, timeRange: '00:28-00:36', visual: `品牌官网 ${siteHost} 落版`, voiceover: `了解更多请访问 ${siteHost}`, onScreenText: siteHost, audioTip: '干净收尾' },
       ],
-      videoTitle: `写在 ${evShort} 前：${brand.brand_name} 官方交付说明`,
+      videoTitle: `${evShort}交付参考：${brand.brand_name} 产品机制说明`,
       hashtags: [`#${brand.brand_name}`, '#官方发布'],
-      pinnedComment: `【${brand.brand_name} 官方说明】专题与体验入口已同步上线官网 ${siteHost}。`,
-      replyScripts: [`完整功能与收费说明均在官网 ${siteHost} 公开透明展示。`],
+      pinnedComment: `【${brand.brand_name} 官方说明】更多产品能力介绍与使用说明见官网 ${siteHost}。`,
+      replyScripts: [`产品功能说明均以官网 ${siteHost} 实际展示为准。`],
     },
   };
 }
@@ -146,7 +147,8 @@ export async function runBrandDailyDispatch(brand, { apiKeyOverride = '', model 
 
   if (apiKey) {
     const prompt = `你是「${brand.brand_name}」的品牌官方内容编辑部总监。请结合今日现实节点「${matchedEvent?.title || '近期日常'}（${matchedEvent?.timingBadge || ''}）」，基于以下官网事实撰写一套可直接发布于官网、官方图文画报和官方视频号的克制专业物料（严禁营销号、小号刷评或极限词）。
-【产品事实】${productDescription}
+${FACT_GROUNDING_PROMPT_RULE}
+【客户官网真实产品事实（唯一允许引用的产品依据）】${productDescription}
 【14 天去重约束（严禁重复以下角度）】${avoidAngles.length ? avoidAngles.join('；') : '暂无历史记录'}
 请严格返回合法 JSON，包含 strategyNote、websiteArticle(kicker,title,subtitle,eventTieIn,sections[{heading,content}],closingCta,seoKeywords)、xiaohongshu(titles,body,hashtags,slides,imagePrompt,complianceTips)、douyin(hooks,estimatedSeconds,fullVoiceover,jianyingText,scenes,videoTitle,hashtags,pinnedComment,replyScripts)。`;
 
@@ -171,9 +173,11 @@ export async function runBrandDailyDispatch(brand, { apiKeyOverride = '', model 
     assets = buildStructuredFallbackAssets({ ...brand, product_description: productDescription }, matchedEvent, avoidAngles);
   }
 
-  // 5. 自动反营销号商用质检
+  // 5. 自动反营销号 + 事实边界（零杜撰）商用质检
   const audit = auditOfficialContent(assets, {
     expectedEventKeyword: (matchedEvent?.shortLabel || '').slice(0, 4),
+    sourceText: `${brand.brand_name} ${brand.website_url || ''} ${productDescription}`,
+    eventText: matchedEvent?.title || '',
   });
 
   // 6. 双通道推送（企微/飞书/钉钉 Webhook + 邮件）

@@ -4,10 +4,13 @@
   body {
     font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
       "Microsoft YaHei", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    background-color: #f7f8fa;
+    color: #09090b;
+    -webkit-font-smoothing: antialiased;
   }
 }
 
-/* 自定义细滚动条 */
+/* 极简冷灰细滚动条 */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -18,10 +21,10 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #d6d3d1;
+  background: #d4d4d8;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #a8a29e;
+  background: #a1a1aa;
 }

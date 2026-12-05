@@ -1,24 +1,25 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Copy,
   Check,
   Download,
-  Sparkles,
   RefreshCw,
   ArrowLeft,
   ShieldCheck,
   Image as ImageIcon,
   FileText,
   Film,
-  MessageCircle,
+  Globe,
   Clock,
   Wand2,
+  Calendar,
 } from 'lucide-react';
 import {
   AppleVideoBlueprint,
   AssetTabKey,
   CardTheme,
   GeneratedAssets,
+  RealWorldEvent,
   UsageMetrics,
 } from '../types';
 import { CARD_THEMES, exportXhsCardPng } from '../utils/cardCanvas';
@@ -26,6 +27,8 @@ import { AppleVideoStudio } from './AppleVideoStudio';
 
 interface StepAssetsProps {
   productName: string;
+  websiteUrl?: string;
+  realWorldEvent: RealWorldEvent | null;
   assets: GeneratedAssets;
   fallbackAppleVideo: AppleVideoBlueprint;
   uploadedImages: string[];
@@ -40,6 +43,8 @@ interface StepAssetsProps {
 
 export const StepAssets: React.FC<StepAssetsProps> = ({
   productName,
+  websiteUrl,
+  realWorldEvent,
   assets,
   fallbackAppleVideo,
   uploadedImages,
@@ -51,7 +56,11 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
   onRegenerate,
   regenerating,
 }) => {
-  const initialTab: AssetTabKey = assets.xiaohongshu ? 'xiaohongshu' : 'douyin';
+  const initialTab: AssetTabKey = assets.websiteArticle
+    ? 'website'
+    : assets.xiaohongshu
+      ? 'xiaohongshu'
+      : 'douyin';
   const [activeTab, setActiveTab] = useState<AssetTabKey>(initialTab);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
@@ -61,15 +70,22 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
     ...uploadedImages,
   ];
 
-  // 小红书交互状态
+  // 官方画报状态
   const [selectedTitleIdx, setSelectedTitleIdx] = useState(0);
   const [xhsBody, setXhsBody] = useState(assets.xiaohongshu?.body || '');
   const [activeSlideIdx, setActiveSlideIdx] = useState(0);
-  const [cardTheme, setCardTheme] = useState<CardTheme>('editorial');
+  const [cardTheme, setCardTheme] = useState<CardTheme>('swiss_light');
   const [useHeroImg, setUseHeroImg] = useState(true);
 
-  // 抖音交互状态
+  // 官方短视频状态
   const [selectedHookIdx, setSelectedHookIdx] = useState(0);
+
+  useEffect(() => {
+    setXhsBody(assets.xiaohongshu?.body || '');
+    setSelectedTitleIdx(0);
+    setActiveSlideIdx(0);
+    setSelectedHookIdx(0);
+  }, [assets]);
 
   const heroImageUrl = useHeroImg ? aiGeneratedImage || uploadedHeroImage || null : null;
 
@@ -79,15 +95,43 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
       setCopiedKey(key);
       setTimeout(() => setCopiedKey(null), 1800);
     } catch {
-      // 忽略剪贴板权限异常
+      // ignore
     }
   };
 
+  const article = assets.websiteArticle;
   const xhs = assets.xiaohongshu;
   const dy = assets.douyin;
-
   const currentSlide = xhs?.slides?.[activeSlideIdx];
   const activePalette = CARD_THEMES[cardTheme].palette;
+  const eventBadge = realWorldEvent ? `${realWorldEvent.shortLabel}` : undefined;
+
+  const buildArticleMarkdown = () => {
+    if (!article) return '';
+    return [
+      `> ${article.kicker}${realWorldEvent ? ` · ${realWorldEvent.timingBadge}` : ''}`,
+      '',
+      `# ${article.title}`,
+      '',
+      article.subtitle,
+      '',
+      ...article.sections.flatMap((s) => [`## ${s.heading}`, '', s.content, '']),
+      '---',
+      '',
+      article.closingCta,
+    ].join('\n');
+  };
+
+  const handleExportArticleMd = () => {
+    if (!article) return;
+    const blob = new Blob([buildArticleMarkdown()], { type: 'text/markdown;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${(productName || 'official').replace(/[\\/:*?"<>|]/g, '')}-官方发布稿.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const handleDownloadCurrentSlide = async () => {
     if (!xhs || !currentSlide) return;
@@ -100,6 +144,7 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
       slide: slideToRender,
       theme: cardTheme,
       productName,
+      eventBadge,
       pageIndex: activeSlideIdx,
       totalPages: xhs.slides.length,
       heroImageUrl,
@@ -113,6 +158,7 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
         slide: xhs.slides[i],
         theme: cardTheme,
         productName,
+        eventBadge,
         pageIndex: i,
         totalPages: xhs.slides.length,
         heroImageUrl: i === 0 ? heroImageUrl : null,
@@ -123,7 +169,7 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
 
   const handleExportDouyinCsv = () => {
     if (!dy) return;
-    const headers = ['镜头号', '时间段', '画面/拍摄建议', '口播台词', '屏幕花字', '音效/BGM提示'];
+    const headers = ['镜头号', '时间段', '实拍/录屏画面', '官方口播词', '极简字幕', '声音建议'];
     const rows = dy.scenes.map((s) => [
       `镜${s.sceneNo}`,
       s.timeRange,
@@ -141,254 +187,246 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${(productName || 'douyin').replace(/[\\/:*?"<>|]/g, '')}-抖音分镜脚本.csv`;
+    a.download = `${(productName || 'official').replace(/[\\/:*?"<>|]/g, '')}-官方短视频分镜.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
 
   const handleExportDouyinMd = () => {
     if (!dy) return;
-    const md = `# ${productName || '产品'} · 抖音短视频推广脚本\n\n## 发布标题\n${dy.videoTitle}\n${dy.hashtags.join(' ')}\n\n## 黄金前 3 秒钩子备选\n${dy.hooks
+    const md = `# ${productName || '品牌'} · 官方短视频发布脚本\n\n## 发布标题\n${dy.videoTitle}\n${dy.hashtags.join(' ')}\n\n## 开篇切入备选\n${dy.hooks
       .map((h, i) => `${i + 1}. **${h.hook}**\n   - 画面：${h.visualTip}\n   - 逻辑：${h.reason}`)
-      .join('\n')}\n\n## 完整口播稿（约 ${dy.estimatedSeconds} 秒）\n${dy.fullVoiceover}\n\n## 分镜脚本表\n| 镜头 | 时间 | 画面建议 | 口播台词 | 屏幕花字 | 音效/BGM |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n${dy.scenes
+      .join('\n')}\n\n## 完整官方口播稿（约 ${dy.estimatedSeconds} 秒）\n${dy.fullVoiceover}\n\n## 分镜表\n| 镜头 | 时间 | 画面建议 | 官方口播 | 字幕 | 音效 |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n${dy.scenes
       .map(
         (s) =>
           `| 镜${s.sceneNo} | ${s.timeRange} | ${s.visual} | ${s.voiceover} | ${s.onScreenText} | ${s.audioTip} |`
       )
-      .join('\n')}\n\n## 置顶评论引流话术\n${dy.pinnedComment}\n`;
+      .join('\n')}\n\n## 官方置顶说明\n${dy.pinnedComment}\n`;
     const blob = new Blob([md], { type: 'text/markdown;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${(productName || 'douyin').replace(/[\\/:*?"<>|]/g, '')}-抖音脚本.md`;
+    a.download = `${(productName || 'official').replace(/[\\/:*?"<>|]/g, '')}-官方短视频脚本.md`;
     a.click();
     URL.revokeObjectURL(url);
   };
 
   return (
-    <div className="space-y-6 pb-16">
-      {/* 顶部策略总结 & 成本透明度条 */}
-      <div className="rounded-2xl border border-stone-200/90 bg-white p-5 shadow-xs">
+    <div className="space-y-5 pb-16">
+      {/* 顶部发布摘要栏 */}
+      <div className="rounded-xl border border-[#E6E8EC] bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="max-w-3xl">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-600">
-                <Sparkles className="h-3.5 w-3.5" />
-                STEP 3 · 推广物料已就绪
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-wide text-[#71717A]">
+                STEP 03 · 官方发布包已就绪
               </span>
+              {realWorldEvent && (
+                <span className="inline-flex items-center gap-1 rounded bg-[#E8EFFD] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#1D4ED8]">
+                  <Calendar className="h-3 w-3" />
+                  {realWorldEvent.shortLabel} · {realWorldEvent.timingBadge}
+                </span>
+              )}
               {lastUsage && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+                <span className="rounded bg-[#F4F5F7] px-2 py-0.5 font-mono text-[11px] text-[#52525B]">
                   {lastUsage.isDemo
-                    ? '演示模式 · 0 成本预览'
-                    : `本次消耗 ${lastUsage.inputTokens + lastUsage.outputTokens} tokens · 约 ¥${lastUsage.estimatedCostRmb.toFixed(4)}`}
+                    ? '演示预览 · ¥0.00'
+                    : `${lastUsage.inputTokens + lastUsage.outputTokens} tokens · ¥${lastUsage.estimatedCostRmb.toFixed(4)}`}
                 </span>
               )}
             </div>
-            <p className="mt-2 text-sm font-medium text-stone-700">{assets.strategyNote}</p>
+            <p className="mt-1.5 text-xs leading-relaxed text-[#3F3F46]">{assets.strategyNote}</p>
           </div>
 
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onBackToAngles}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 px-3.5 py-2 text-xs font-semibold text-stone-700 transition hover:bg-stone-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4E4E7] bg-white px-3 py-1.5 text-xs font-semibold text-[#52525B] transition hover:border-[#09090B] hover:text-[#09090B]"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              重选宣传点
+              调整选题
             </button>
             <button
               type="button"
               disabled={regenerating}
               onClick={onRegenerate}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-stone-800 disabled:bg-stone-400"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#09090B] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#27272A] disabled:bg-[#A1A1AA]"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${regenerating ? 'animate-spin' : ''}`} />
-              换一版文案
+              重新撰写一版
             </button>
           </div>
         </div>
-      </div>
 
-      {/* 平台切换标签 */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-stone-200 pb-3">
-        {xhs && (
+        {/* 渠道分段切换器 */}
+        <div className="mt-4 flex flex-wrap gap-1.5 border-t border-[#EFF0F3] pt-3.5">
+          {article && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('website')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                activeTab === 'website'
+                  ? 'bg-[#09090B] text-white'
+                  : 'bg-[#F4F5F7] text-[#52525B] hover:text-[#09090B]'
+              }`}
+            >
+              <Globe className="h-3.5 w-3.5" />
+              官网动态 / 公众号官方稿
+            </button>
+          )}
+          {xhs && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('xiaohongshu')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                activeTab === 'xiaohongshu'
+                  ? 'bg-[#09090B] text-white'
+                  : 'bg-[#F4F5F7] text-[#52525B] hover:text-[#09090B]'
+              }`}
+            >
+              <ImageIcon className="h-3.5 w-3.5" />
+              官方图文画报（1080×1440 PNG）
+            </button>
+          )}
+          {dy && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('douyin')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                activeTab === 'douyin'
+                  ? 'bg-[#09090B] text-white'
+                  : 'bg-[#F4F5F7] text-[#52525B] hover:text-[#09090B]'
+              }`}
+            >
+              <Film className="h-3.5 w-3.5" />
+              官方视频号 / 抖音脚本
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => setActiveTab('xiaohongshu')}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition ${
-              activeTab === 'xiaohongshu'
-                ? 'bg-rose-600 text-white shadow-xs'
-                : 'bg-white text-stone-600 hover:bg-stone-100'
+            onClick={() => setActiveTab('apple_video')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              activeTab === 'apple_video'
+                ? 'bg-[#09090B] text-white'
+                : 'bg-[#F4F5F7] text-[#52525B] hover:text-[#09090B]'
             }`}
           >
-            📕 小红书爆款图文包
+            <FileText className="h-3.5 w-3.5" />
+            Apple 风官方发布短片（MP4）
           </button>
-        )}
-        {dy && (
-          <button
-            type="button"
-            onClick={() => setActiveTab('douyin')}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition ${
-              activeTab === 'douyin'
-                ? 'bg-stone-900 text-white shadow-xs'
-                : 'bg-white text-stone-600 hover:bg-stone-100'
-            }`}
-          >
-            🎵 抖音短视频 & 剪映脚本包
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={() => setActiveTab('apple_video')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition ${
-            activeTab === 'apple_video'
-              ? 'bg-stone-950 text-amber-300 shadow-xs ring-2 ring-amber-400/50'
-              : 'bg-white text-stone-700 hover:bg-stone-100'
-          }`}
-        >
-          🎬 苹果风发布会视频
-          <span className="rounded-md bg-amber-400 px-1.5 py-0.5 text-[10px] font-black text-stone-950">
-            MP4
-          </span>
-        </button>
+        </div>
       </div>
 
-      {/* ================= 小红书工作台 ================= */}
-      {activeTab === 'xiaohongshu' && xhs && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* 左侧：标题 + 正文 + 标签 + 合规提示 */}
-          <div className="space-y-5 lg:col-span-7">
-            {/* 备选爆款标题 */}
-            <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs">
-              <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-sm font-bold text-stone-900">高点击标题备选（点选切换）</h3>
+      {/* ================= TAB 1：官网动态 / 公众号官方发布稿 ================= */}
+      {activeTab === 'website' && article && (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <article className="rounded-xl border border-[#E6E8EC] bg-white p-6 sm:p-8 lg:col-span-8">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFF0F3] pb-3.5 font-mono text-[11px] text-[#71717A]">
+              <span>{article.kicker}</span>
+              <span>{websiteUrl ? websiteUrl.replace(/^https?:\/\//, '') : `${productName || 'BRAND'} OFFICIAL`}</span>
+            </div>
+
+            <h1 className="mt-5 text-2xl font-bold leading-snug tracking-tight text-[#09090B]">
+              {article.title}
+            </h1>
+            <p className="mt-3 border-l-2 border-[#09090B] bg-[#FAFAFB] px-4 py-3 text-xs leading-relaxed text-[#3F3F46]">
+              {article.subtitle}
+            </p>
+
+            <div className="mt-6 space-y-5">
+              {article.sections.map((sec, idx) => (
+                <section key={idx}>
+                  <h2 className="text-sm font-bold text-[#09090B]">{sec.heading}</h2>
+                  <p className="mt-2 text-[13px] leading-[1.85] text-[#3F3F46]">{sec.content}</p>
+                </section>
+              ))}
+            </div>
+
+            <div className="mt-7 rounded-lg border border-[#E6E8EC] bg-[#FAFAFB] p-4 text-xs leading-relaxed text-[#27272A]">
+              <span className="font-semibold text-[#09090B]">官方落版引导：</span>
+              {article.closingCta}
+            </div>
+          </article>
+
+          <aside className="space-y-4 lg:col-span-4">
+            <div className="rounded-xl border border-[#E6E8EC] bg-white p-4">
+              <h3 className="text-xs font-bold text-[#09090B]">一键发布与导出</h3>
+              <p className="mt-1 text-[11px] leading-relaxed text-[#71717A]">
+                可直接粘贴至客户官网新闻动态（CMS）、微信公众号后台、Notion 公开页或知乎机构号。
+              </p>
+              <div className="mt-3.5 space-y-2">
                 <button
                   type="button"
-                  onClick={() => copyText('xhs-title', xhs.titles[selectedTitleIdx]?.title || '')}
-                  className="inline-flex items-center gap-1 rounded-lg bg-stone-100 px-2.5 py-1 text-xs font-semibold text-stone-700 hover:bg-stone-200"
+                  onClick={() => copyText('article-md', buildArticleMarkdown())}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#09090B] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#27272A]"
                 >
-                  {copiedKey === 'xhs-title' ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-                  复制标题
+                  {copiedKey === 'article-md' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copiedKey === 'article-md' ? '已复制 Markdown 全文' : '复制 Markdown 全文'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportArticleMd}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#D4D4D8] bg-white px-3.5 py-2 text-xs font-semibold text-[#09090B] transition hover:bg-[#F4F5F7]"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  导出 .md 稿件文件
                 </button>
               </div>
-              <div className="space-y-2.5">
-                {xhs.titles.map((t, idx) => {
-                  const active = idx === selectedTitleIdx;
-                  return (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => setSelectedTitleIdx(idx)}
-                      className={`w-full rounded-xl border p-3.5 text-left transition ${
-                        active
-                          ? 'border-rose-500 bg-rose-50/50 ring-2 ring-rose-100'
-                          : 'border-stone-200 bg-white hover:border-stone-300'
-                      }`}
-                    >
-                      <div className="text-sm font-bold text-stone-900">{t.title}</div>
-                      <div className="mt-1 text-xs text-stone-500">💡 {t.reason}</div>
-                    </button>
-                  );
-                })}
-              </div>
             </div>
 
-            {/* 正文编辑器 */}
-            <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-bold text-stone-900">种草正文（支持直接编辑）</h3>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      copyText(
-                        'xhs-full',
-                        `${xhs.titles[selectedTitleIdx]?.title || ''}\n\n${xhsBody}\n\n${xhs.hashtags.join(' ')}`
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-rose-700"
-                  >
-                    {copiedKey === 'xhs-full' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                    {copiedKey === 'xhs-full' ? '已复制完整笔记' : '一键复制标题+正文+标签'}
-                  </button>
+            <div className="rounded-xl border border-[#E6E8EC] bg-white p-4">
+              <h3 className="text-xs font-bold text-[#09090B]">节点发布信息</h3>
+              <p className="mt-2 text-xs leading-relaxed text-[#52525B]">{article.eventTieIn}</p>
+              {article.seoKeywords?.length > 0 && (
+                <div className="mt-3 border-t border-[#EFF0F3] pt-3">
+                  <div className="mb-1.5 text-[11px] font-semibold text-[#71717A]">建议官网 SEO / 标签词</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {article.seoKeywords.map((kw, i) => (
+                      <span
+                        key={i}
+                        className="rounded border border-[#E4E4E7] bg-[#FAFAFB] px-2 py-0.5 text-[11px] text-[#3F3F46]"
+                      >
+                        {kw}
+                      </span>
+                    ))}
+                  </div>
                 </div>
-              </div>
-
-              <textarea
-                rows={12}
-                value={xhsBody}
-                onChange={(e) => setXhsBody(e.target.value)}
-                className="w-full rounded-xl border border-stone-200 bg-stone-50/40 p-4 text-sm leading-7 text-stone-800 focus:border-rose-500 focus:bg-white focus:outline-none"
-              />
-
-              {/* 话题标签 */}
-              <div className="mt-4">
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-stone-500">推荐流量标签</span>
-                  <button
-                    type="button"
-                    onClick={() => copyText('xhs-tags', xhs.hashtags.join(' '))}
-                    className="text-xs font-medium text-rose-600 hover:underline"
-                  >
-                    {copiedKey === 'xhs-tags' ? '已复制标签' : '复制全部标签'}
-                  </button>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {xhs.hashtags.map((tag, i) => (
-                    <span
-                      key={i}
-                      className="rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700"
-                    >
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-              </div>
+              )}
             </div>
+          </aside>
+        </div>
+      )}
 
-            {/* 防限流合规自检 */}
-            <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/50 p-4">
-              <div className="flex items-center gap-2 text-xs font-bold text-emerald-900">
-                <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                小红书防限流 & 转化自检提示
-              </div>
-              <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-emerald-950/80">
-                {xhs.complianceTips.map((tip, i) => (
-                  <li key={i}>• {tip}</li>
-                ))}
-              </ul>
-            </div>
-          </div>
-
-          {/* 右侧：小红书 3:4 卡片实时预览与导出（零成本高清出图） */}
+      {/* ================= TAB 2：官方图文画报（1080×1440 PNG） ================= */}
+      {activeTab === 'xiaohongshu' && xhs && (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          {/* 左侧：极简 3:4 官方画报预览与下载 */}
           <div className="space-y-4 lg:col-span-5">
-            <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-bold text-stone-900">小红书 3:4 高清图文卡片</h3>
-                  <p className="text-xs text-stone-500">本地排版渲染 · 0 额外费用 · 直接发图</p>
-                </div>
+            <div className="rounded-xl border border-[#E6E8EC] bg-white p-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-bold text-[#09090B]">官方 3:4 极简画报（1080×1440）</h3>
                 <button
                   type="button"
                   onClick={handleDownloadAllSlides}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-stone-800"
+                  className="inline-flex items-center gap-1 rounded-md bg-[#09090B] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#27272A]"
                 >
-                  <Download className="h-3.5 w-3.5" />
-                  打包下载全套 {xhs.slides.length} 张
+                  <Download className="h-3 w-3" />
+                  导出全部 {xhs.slides.length} 页 PNG
                 </button>
               </div>
 
-              {/* 风格切换 */}
-              <div className="mt-3.5 flex flex-wrap gap-1.5">
+              {/* 4 套高级极简画报配色 */}
+              <div className="mb-3 grid grid-cols-4 gap-1.5">
                 {(Object.keys(CARD_THEMES) as CardTheme[]).map((t) => (
                   <button
                     key={t}
                     type="button"
                     onClick={() => setCardTheme(t)}
-                    className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
+                    className={`rounded-md border px-2 py-1.5 text-[11px] font-medium transition ${
                       cardTheme === t
-                        ? 'border-rose-500 bg-rose-50 text-rose-700'
-                        : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
+                        ? 'border-[#09090B] bg-[#09090B] text-white'
+                        : 'border-[#E4E4E7] bg-[#FAFAFB] text-[#52525B] hover:border-[#A1A1AA]'
                     }`}
                   >
                     {CARD_THEMES[t].name}
@@ -396,396 +434,383 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
                 ))}
               </div>
 
-              {/* 卡片分页按钮 */}
-              <div className="mt-3 flex gap-1.5">
-                {xhs.slides.map((s, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => setActiveSlideIdx(idx)}
-                    className={`flex-1 rounded-lg py-1.5 text-xs font-bold transition ${
-                      activeSlideIdx === idx
-                        ? 'bg-stone-900 text-white'
-                        : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
-                    }`}
-                  >
-                    P{idx + 1} {s.pageType === 'cover' ? '封面' : s.pageType === 'pain' ? '痛点' : s.pageType === 'value' ? '亮点' : '引导'}
-                  </button>
-                ))}
-              </div>
-
-              {/* 实时 3:4 视觉预览框 */}
+              {/* 实时 3:4 画报预览 */}
               {currentSlide && (
                 <div
-                  className="mx-auto mt-4 flex aspect-[3/4] w-full max-w-[380px] flex-col justify-between overflow-hidden rounded-2xl border p-5 shadow-inner transition-all"
+                  className="relative mx-auto flex aspect-[3/4] w-full max-w-[360px] flex-col justify-between overflow-hidden rounded-lg border p-5 transition"
                   style={{
-                    background: `linear-gradient(160deg, ${activePalette.bgTop}, ${activePalette.bgBottom})`,
+                    backgroundColor: activePalette.bg,
                     borderColor: activePalette.border,
+                    color: activePalette.textPrimary,
                   }}
                 >
-                  <div className="flex items-center justify-between text-xs font-semibold">
-                    <span style={{ color: cardTheme === 'bold_red' ? '#FFFFFF' : activePalette.textSecondary }}>
-                      {productName || '推流官推荐'}
-                    </span>
-                    <span
-                      className="rounded-full px-2.5 py-0.5 text-[11px] font-bold"
-                      style={{
-                        backgroundColor:
-                          cardTheme === 'bold_red' ? 'rgba(255,255,255,0.22)' : activePalette.accentSoft,
-                        color: cardTheme === 'bold_red' ? '#FFFFFF' : activePalette.badgeText,
-                      }}
+                  <div>
+                    <div
+                      className="flex items-center justify-between border-b pb-2.5 text-[10px]"
+                      style={{ borderColor: activePalette.border }}
                     >
-                      {activeSlideIdx + 1} / {xhs.slides.length}
-                    </span>
-                  </div>
-
-                  {/* 内层卡片 */}
-                  <div
-                    className="my-3 flex flex-1 flex-col justify-between rounded-2xl border p-5 shadow-md"
-                    style={{
-                      backgroundColor: activePalette.cardBg,
-                      borderColor: activePalette.border,
-                    }}
-                  >
-                    <div>
-                      <span
-                        className="inline-block rounded-lg px-2.5 py-1 text-[11px] font-bold"
-                        style={{
-                          backgroundColor: activePalette.accentSoft,
-                          color: cardTheme === 'dark_contrast' ? '#FDE68A' : activePalette.accent,
-                        }}
-                      >
-                        {currentSlide.kicker}
+                      <span className="font-semibold">{productName || 'BRAND'} · 官方发布</span>
+                      <span className="font-mono" style={{ color: activePalette.textMuted }}>
+                        {eventBadge ? `${eventBadge} | ` : ''}0{activeSlideIdx + 1}/0{xhs.slides.length}
                       </span>
-
-                      <h4
-                        className="mt-3 text-xl font-black leading-snug tracking-tight"
-                        style={{ color: activePalette.textPrimary }}
-                      >
-                        {currentSlide.headline}
-                      </h4>
-
-                      <p
-                        className="mt-2 text-xs leading-relaxed"
-                        style={{ color: activePalette.textSecondary }}
-                      >
-                        {currentSlide.subline}
-                      </p>
-
-                      {currentSlide.pageType === 'cover' && heroImageUrl && (
-                        <div className="mt-3.5 h-36 w-full overflow-hidden rounded-xl border border-stone-200/70">
-                          <img src={heroImageUrl} alt="产品封面图" className="h-full w-full object-cover" />
-                        </div>
-                      )}
-
-                      <div className="mt-3.5 space-y-2">
-                        {currentSlide.pageType === 'cover' && heroImageUrl ? (
-                          <div className="flex flex-wrap gap-1.5">
-                            {currentSlide.bullets.slice(0, 3).map((b, i) => (
-                              <span
-                                key={i}
-                                className="rounded-full px-2.5 py-1 text-[11px] font-bold"
-                                style={{
-                                  backgroundColor: activePalette.accentSoft,
-                                  color: cardTheme === 'dark_contrast' ? '#FDE68A' : activePalette.accent,
-                                }}
-                              >
-                                ✦ {b}
-                              </span>
-                            ))}
-                          </div>
-                        ) : (
-                          currentSlide.bullets.map((b, i) => (
-                            <div
-                              key={i}
-                              className="flex items-start gap-2 rounded-xl p-2.5 text-xs font-semibold leading-snug"
-                              style={{
-                                backgroundColor: cardTheme === 'dark_contrast' ? '#18181B' : '#F8FAFC',
-                                color: activePalette.textPrimary,
-                              }}
-                            >
-                              <span
-                                className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
-                                style={{ backgroundColor: activePalette.accent }}
-                              >
-                                {i + 1}
-                              </span>
-                              <span>{b}</span>
-                            </div>
-                          ))
-                        )}
-                      </div>
                     </div>
 
                     <div
-                      className="mt-4 border-t pt-2.5 text-[11px] font-bold"
-                      style={{ borderColor: activePalette.border, color: activePalette.accent }}
+                      className="mt-4 text-[10px] font-semibold uppercase tracking-wider"
+                      style={{ color: activePalette.accent }}
                     >
-                      {currentSlide.footerNote}
+                      {currentSlide.kicker}
+                    </div>
+                    <h4 className="mt-1.5 text-lg font-bold leading-snug">{currentSlide.headline}</h4>
+                    <p className="mt-1.5 text-[11px] leading-relaxed" style={{ color: activePalette.textSecondary }}>
+                      {currentSlide.subline}
+                    </p>
+
+                    <div className="my-3 h-0.5 w-8" style={{ backgroundColor: activePalette.border }} />
+
+                    {currentSlide.pageType === 'cover' && heroImageUrl && (
+                      <div
+                        className="mb-3 h-28 w-full overflow-hidden rounded-md border"
+                        style={{ borderColor: activePalette.border }}
+                      >
+                        <img src={heroImageUrl} alt="封面实景" className="h-full w-full object-cover" />
+                      </div>
+                    )}
+
+                    <div className="space-y-1.5">
+                      {currentSlide.bullets.slice(0, 3).map((b, i) => (
+                        <div
+                          key={i}
+                          className="flex items-start gap-2 rounded-md border px-2.5 py-2 text-[11px] leading-snug"
+                          style={{
+                            backgroundColor: activePalette.surface,
+                            borderColor: activePalette.border,
+                          }}
+                        >
+                          <span className="font-mono font-bold" style={{ color: activePalette.accent }}>
+                            0{i + 1}
+                          </span>
+                          <span>{b}</span>
+                        </div>
+                      ))}
                     </div>
                   </div>
 
                   <div
-                    className="text-[10px]"
-                    style={{
-                      color: cardTheme === 'bold_red' ? 'rgba(255,255,255,0.85)' : activePalette.textSecondary,
-                    }}
+                    className="flex items-center justify-between border-t pt-2.5 text-[10px]"
+                    style={{ borderColor: activePalette.border, color: activePalette.textMuted }}
                   >
-                    1080×1440 小红书高清规格 · 可直接下载发布
+                    <span>{currentSlide.footerNote}</span>
+                    <span className="font-semibold" style={{ color: activePalette.textPrimary }}>
+                      {productName || 'FlowPilot'}
+                    </span>
                   </div>
                 </div>
               )}
 
-              {/* 单张下载 & AI 生图增强区 */}
-              <div className="mt-4 space-y-3">
+              {/* 页码切换 + 单页导出 */}
+              <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex gap-1">
+                  {xhs.slides.map((_, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setActiveSlideIdx(idx)}
+                      className={`rounded-md border px-2.5 py-1 font-mono text-[11px] font-semibold ${
+                        activeSlideIdx === idx
+                          ? 'border-[#09090B] bg-[#09090B] text-white'
+                          : 'border-[#E4E4E7] bg-white text-[#52525B]'
+                      }`}
+                    >
+                      P{idx + 1}
+                    </button>
+                  ))}
+                </div>
                 <button
                   type="button"
                   onClick={handleDownloadCurrentSlide}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-stone-200 bg-stone-50 py-2.5 text-xs font-bold text-stone-800 transition hover:bg-stone-100"
+                  className="inline-flex items-center gap-1 rounded-md border border-[#D4D4D8] px-2.5 py-1 text-[11px] font-semibold text-[#09090B] hover:bg-[#F4F5F7]"
                 >
-                  <Download className="h-4 w-4" />
-                  下载当前 P{activeSlideIdx + 1} 高清图 (PNG)
+                  <Download className="h-3 w-3" />
+                  仅导出当前页
                 </button>
+              </div>
 
-                {/* 可选 AI 配图调用 */}
-                <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-3.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-stone-800">
-                      <ImageIcon className="h-4 w-4 text-rose-500" />
-                      封面视觉图（可选 AI 增强）
-                    </div>
-                    {(uploadedHeroImage || aiGeneratedImage) && (
-                      <label className="inline-flex cursor-pointer items-center gap-1 text-[11px] text-stone-600">
-                        <input
-                          type="checkbox"
-                          checked={useHeroImg}
-                          onChange={(e) => setUseHeroImg(e.target.checked)}
-                          className="accent-rose-600"
-                        />
-                        嵌入封面
-                      </label>
-                    )}
-                  </div>
-                  <p className="mt-1.5 line-clamp-2 text-[11px] leading-relaxed text-stone-500">
-                    配图提示词：{xhs.imagePrompt}
-                  </p>
-                  <div className="mt-2.5 flex gap-2">
-                    <button
-                      type="button"
-                      disabled={generatingImage}
-                      onClick={() => onGenerateAiImage(xhs.imagePrompt)}
-                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-rose-600 px-3 py-2 text-xs font-bold text-white transition hover:bg-rose-700 disabled:bg-stone-300"
-                    >
-                      <Wand2 className={`h-3.5 w-3.5 ${generatingImage ? 'animate-spin' : ''}`} />
-                      {generatingImage ? '正在调用 Gemini 生成配图...' : '用 Gemini 生图（约 ¥0.22/张）'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => copyText('img-prompt', xhs.imagePrompt)}
-                      className="rounded-lg border border-stone-200 bg-white px-2.5 py-2 text-xs font-semibold text-stone-600 hover:bg-stone-50"
-                      title="复制提示词去其他工具生成"
-                    >
-                      {copiedKey === 'img-prompt' ? '已复制' : '复制词'}
-                    </button>
-                  </div>
-                </div>
+              {/* 封面图开关 & AI 商业摄影生图 */}
+              <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#EFF0F3] pt-3">
+                <label className="flex items-center gap-1.5 text-[11px] text-[#52525B]">
+                  <input
+                    type="checkbox"
+                    checked={useHeroImg}
+                    onChange={(e) => setUseHeroImg(e.target.checked)}
+                    className="accent-[#09090B]"
+                  />
+                  封面嵌入实拍 / AI 商业配图
+                </label>
+                <button
+                  type="button"
+                  disabled={generatingImage}
+                  onClick={() => onGenerateAiImage(xhs.imagePrompt)}
+                  className="inline-flex items-center gap-1 rounded-md border border-[#D4D4D8] bg-[#FAFAFB] px-2.5 py-1 text-[11px] font-semibold text-[#09090B] hover:border-[#09090B] disabled:opacity-50"
+                >
+                  <Wand2 className="h-3 w-3" />
+                  {generatingImage ? '生成配图中...' : 'AI 生成封面配图'}
+                </button>
               </div>
             </div>
+          </div>
+
+          {/* 右侧：官方图文标题、正文与合规自查 */}
+          <div className="space-y-4 lg:col-span-7">
+            <div className="rounded-xl border border-[#E6E8EC] bg-white p-4 sm:p-5">
+              <div className="mb-3 flex items-center justify-between">
+                <h3 className="text-xs font-bold text-[#09090B]">官方图文备选标题</h3>
+                <button
+                  type="button"
+                  onClick={() => copyText('xhs-title', xhs.titles[selectedTitleIdx]?.title || '')}
+                  className="inline-flex items-center gap-1 rounded-md border border-[#E4E4E7] px-2.5 py-1 text-[11px] font-medium text-[#3F3F46] hover:border-[#09090B]"
+                >
+                  {copiedKey === 'xhs-title' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                  {copiedKey === 'xhs-title' ? '已复制' : '复制所选标题'}
+                </button>
+              </div>
+              <div className="space-y-2">
+                {xhs.titles.map((t, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setSelectedTitleIdx(idx)}
+                    className={`w-full rounded-lg border p-3 text-left transition ${
+                      selectedTitleIdx === idx
+                        ? 'border-[#09090B] bg-[#FAFAFB]'
+                        : 'border-[#EFF0F3] bg-white hover:border-[#D4D4D8]'
+                    }`}
+                  >
+                    <div className="text-xs font-bold text-[#09090B]">{t.title}</div>
+                    <div className="mt-1 text-[11px] text-[#71717A]">{t.reason}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-[#E6E8EC] bg-white p-4 sm:p-5">
+              <div className="mb-2.5 flex items-center justify-between">
+                <h3 className="text-xs font-bold text-[#09090B]">官方账号正文（可直接微调）</h3>
+                <button
+                  type="button"
+                  onClick={() =>
+                    copyText(
+                      'xhs-all',
+                      `${xhs.titles[selectedTitleIdx]?.title || ''}\n\n${xhsBody}\n\n${xhs.hashtags.join(' ')}`
+                    )
+                  }
+                  className="inline-flex items-center gap-1 rounded-md bg-[#09090B] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#27272A]"
+                >
+                  {copiedKey === 'xhs-all' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                  {copiedKey === 'xhs-all' ? '已复制全文' : '复制标题 + 正文 + 标签'}
+                </button>
+              </div>
+              <textarea
+                rows={11}
+                value={xhsBody}
+                onChange={(e) => setXhsBody(e.target.value)}
+                className="w-full rounded-lg border border-[#E4E4E7] bg-[#FAFAFB] p-3.5 text-xs leading-[1.85] text-[#18181B] focus:border-[#09090B] focus:bg-white focus:outline-none"
+              />
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {xhs.hashtags.map((tag, idx) => (
+                  <span
+                    key={idx}
+                    className="rounded border border-[#E4E4E7] bg-[#FAFAFB] px-2 py-0.5 text-[11px] text-[#3F3F46]"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {xhs.complianceTips?.length > 0 && (
+              <div className="rounded-xl border border-[#E6E8EC] bg-white p-4">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[#09090B]">
+                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                  发布前事实与合规自查
+                </div>
+                <ul className="mt-2 space-y-1 text-xs text-[#52525B]">
+                  {xhs.complianceTips.map((tip, idx) => (
+                    <li key={idx}>• {tip}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         </div>
       )}
 
-      {/* ================= 抖音工作台 ================= */}
+      {/* ================= TAB 3：官方短视频脚本（视频号 / 抖音 / B站） ================= */}
       {activeTab === 'douyin' && dy && (
-        <div className="space-y-6">
-          {/* 第一行：黄金前3秒钩子 + 剪映一键图文成片 */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            {/* 黄金前 3 秒钩子 */}
-            <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs lg:col-span-7">
-              <div className="mb-3 flex items-center justify-between">
-                <h3 className="flex items-center gap-2 text-sm font-bold text-stone-900">
-                  <Film className="h-4 w-4 text-rose-500" />
-                  黄金前 3 秒开头钩子（决定完播率）
-                </h3>
-                <span className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-semibold text-stone-600">
-                  <Clock className="h-3 w-3" />
-                  全片约 {dy.estimatedSeconds} 秒
-                </span>
-              </div>
-
-              <div className="space-y-3">
-                {dy.hooks.map((h, idx) => {
-                  const active = idx === selectedHookIdx;
-                  return (
-                    <div
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            {/* 左 7 栏：开篇切入 + 官方口播稿 */}
+            <div className="space-y-4 lg:col-span-7">
+              <div className="rounded-xl border border-[#E6E8EC] bg-white p-4 sm:p-5">
+                <div className="mb-3 flex items-center justify-between">
+                  <h3 className="text-xs font-bold text-[#09090B]">官方开篇切入备选</h3>
+                  <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#71717A]">
+                    <Clock className="h-3 w-3" />约 {dy.estimatedSeconds}s
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  {dy.hooks.map((h, idx) => (
+                    <button
                       key={idx}
+                      type="button"
                       onClick={() => setSelectedHookIdx(idx)}
-                      className={`cursor-pointer rounded-xl border p-4 transition ${
-                        active
-                          ? 'border-stone-900 bg-stone-50 ring-2 ring-stone-200'
-                          : 'border-stone-200 bg-white hover:border-stone-300'
+                      className={`w-full rounded-lg border p-3 text-left transition ${
+                        selectedHookIdx === idx
+                          ? 'border-[#09090B] bg-[#FAFAFB]'
+                          : 'border-[#EFF0F3] bg-white hover:border-[#D4D4D8]'
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="text-sm font-extrabold text-stone-900">「{h.hook}」</p>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            copyText(`hook-${idx}`, h.hook);
-                          }}
-                          className="shrink-0 rounded-lg bg-white px-2 py-1 text-[11px] font-semibold text-stone-600 shadow-2xs hover:bg-stone-100"
-                        >
-                          {copiedKey === `hook-${idx}` ? '已复制' : '复制'}
-                        </button>
-                      </div>
-                      <p className="mt-2 text-xs text-stone-600">
-                        <strong className="text-stone-700">配画面：</strong>
-                        {h.visualTip}
-                      </p>
-                      <p className="mt-1 text-xs text-emerald-700">
-                        <strong>留人逻辑：</strong>
-                        {h.reason}
-                      </p>
-                    </div>
-                  );
-                })}
+                      <div className="text-xs font-bold text-[#09090B]">{h.hook}</div>
+                      <div className="mt-1 text-[11px] text-[#71717A]">画面：{h.visualTip}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#E6E8EC] bg-white p-4 sm:p-5">
+                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-xs font-bold text-[#09090B]">完整官方口播稿</h3>
+                  <div className="flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => copyText('dy-vo', dy.fullVoiceover)}
+                      className="inline-flex items-center gap-1 rounded-md border border-[#D4D4D8] px-2.5 py-1 text-[11px] font-semibold text-[#09090B] hover:bg-[#F4F5F7]"
+                    >
+                      {copiedKey === 'dy-vo' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                      {copiedKey === 'dy-vo' ? '已复制' : '复制口播稿'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => copyText('dy-sub', dy.jianyingText)}
+                      className="inline-flex items-center gap-1 rounded-md bg-[#09090B] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#27272A]"
+                    >
+                      {copiedKey === 'dy-sub' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                      {copiedKey === 'dy-sub' ? '已复制字幕' : '复制分段字幕'}
+                    </button>
+                  </div>
+                </div>
+                <p className="rounded-lg border border-[#EFF0F3] bg-[#FAFAFB] p-3.5 text-xs leading-[1.85] text-[#27272A]">
+                  {dy.fullVoiceover}
+                </p>
               </div>
             </div>
 
-            {/* 剪映一键成片 + 完整口播稿 */}
-            <div className="space-y-5 lg:col-span-5">
-              <div className="rounded-2xl border border-stone-900 bg-stone-900 p-5 text-white shadow-sm">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <span className="rounded-md bg-rose-500 px-2 py-0.5 text-[10px] font-bold">零成本快出片</span>
-                    <h3 className="mt-1.5 text-sm font-bold">剪映「图文成片」一键粘贴稿</h3>
-                  </div>
+            {/* 右 5 栏：发布标题 + 官方置顶公告 + 官方 FAQ */}
+            <div className="space-y-4 lg:col-span-5">
+              <div className="rounded-xl border border-[#E6E8EC] bg-white p-4 sm:p-5">
+                <div className="mb-2 flex items-center justify-between">
+                  <h3 className="text-xs font-bold text-[#09090B]">视频发布标题与标签</h3>
                   <button
                     type="button"
-                    onClick={() => copyText('jianying', dy.jianyingText)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-stone-900 hover:bg-stone-100"
+                    onClick={() => copyText('dy-title', `${dy.videoTitle}\n${dy.hashtags.join(' ')}`)}
+                    className="text-[11px] font-medium text-[#1D4ED8] hover:underline"
                   >
-                    {copiedKey === 'jianying' ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-                    {copiedKey === 'jianying' ? '已复制' : '一键复制'}
+                    {copiedKey === 'dy-title' ? '已复制' : '复制'}
                   </button>
                 </div>
-                <p className="mt-2 text-xs text-stone-400">
-                  打开剪映 → 选择「图文成片」→ 直接粘贴下面纯文本，1 分钟即可自动配音、配字幕生成可发布视频。
-                </p>
-                <pre className="mt-3 max-h-44 overflow-y-auto whitespace-pre-wrap rounded-xl bg-white/10 p-3.5 font-sans text-xs leading-relaxed text-stone-100">
-                  {dy.jianyingText}
-                </pre>
-              </div>
-
-              {/* 发布标题与置顶引流 */}
-              <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs">
-                <div className="flex items-center justify-between">
-                  <h3 className="flex items-center gap-1.5 text-sm font-bold text-stone-900">
-                    <MessageCircle className="h-4 w-4 text-rose-500" />
-                    发布标题 & 评论区引流话术
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      copyText('dy-meta', `${dy.videoTitle}\n${dy.hashtags.join(' ')}\n\n置顶评论：\n${dy.pinnedComment}`)
-                    }
-                    className="text-xs font-semibold text-rose-600 hover:underline"
-                  >
-                    {copiedKey === 'dy-meta' ? '已复制' : '复制标题与置顶'}
-                  </button>
+                <div className="rounded-lg border border-[#EFF0F3] bg-[#FAFAFB] p-3 text-xs font-semibold text-[#09090B]">
+                  {dy.videoTitle}
                 </div>
-
-                <div className="mt-3 rounded-xl bg-stone-50 p-3 text-xs">
-                  <div className="font-bold text-stone-900">{dy.videoTitle}</div>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {dy.hashtags.map((h, i) => (
-                      <span key={i} className="font-semibold text-rose-600">
-                        {h}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="mt-3 rounded-xl border border-amber-200/70 bg-amber-50/50 p-3 text-xs leading-relaxed text-amber-950">
-                  <span className="font-bold">📌 置顶评论引流：</span>
-                  {dy.pinnedComment}
-                </div>
-
-                <div className="mt-3 space-y-1.5 text-xs text-stone-600">
-                  {dy.replyScripts.map((r, i) => (
-                    <div key={i} className="rounded-lg bg-stone-50 px-3 py-2">
-                      {r}
-                    </div>
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {dy.hashtags.map((tag, i) => (
+                    <span
+                      key={i}
+                      className="rounded border border-[#E4E4E7] bg-white px-2 py-0.5 text-[11px] text-[#52525B]"
+                    >
+                      {tag}
+                    </span>
                   ))}
                 </div>
+              </div>
+
+              <div className="rounded-xl border border-[#E6E8EC] bg-white p-4 sm:p-5">
+                <div className="mb-2 flex items-center justify-between">
+                  <h3 className="text-xs font-bold text-[#09090B]">官方置顶说明（非水军话术）</h3>
+                  <button
+                    type="button"
+                    onClick={() => copyText('dy-pin', dy.pinnedComment)}
+                    className="text-[11px] font-medium text-[#1D4ED8] hover:underline"
+                  >
+                    {copiedKey === 'dy-pin' ? '已复制' : '复制'}
+                  </button>
+                </div>
+                <p className="rounded-lg border border-[#EFF0F3] bg-[#FAFAFB] p-3 text-xs leading-relaxed text-[#3F3F46]">
+                  {dy.pinnedComment}
+                </p>
+
+                {dy.replyScripts?.length > 0 && (
+                  <div className="mt-4 border-t border-[#EFF0F3] pt-3">
+                    <h4 className="mb-2 text-[11px] font-bold text-[#71717A]">官方公开 FAQ 答疑参考</h4>
+                    <div className="space-y-2">
+                      {dy.replyScripts.map((r, i) => (
+                        <div
+                          key={i}
+                          className="rounded-lg border border-[#EFF0F3] bg-[#FAFAFB] px-3 py-2 text-xs leading-relaxed text-[#3F3F46]"
+                        >
+                          {r}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>
 
-          {/* 第二行：专业分镜脚本表 */}
-          <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h3 className="flex items-center gap-2 text-sm font-bold text-stone-900">
-                  <FileText className="h-4 w-4 text-stone-700" />
-                  拍摄 / 剪辑分镜脚本表
-                </h3>
-                <p className="mt-0.5 text-xs text-stone-500">直接发给剪辑师或照着逐镜拍，不卡壳</p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => copyText('dy-vo', dy.fullVoiceover)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-50"
-                >
-                  {copiedKey === 'dy-vo' ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-                  复制完整口播稿
-                </button>
+          {/* 完整分镜拍摄表 */}
+          <div className="rounded-xl border border-[#E6E8EC] bg-white p-4 sm:p-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-xs font-bold text-[#09090B]">官方短视频分镜拍摄表</h3>
+              <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={handleExportDouyinCsv}
-                  className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-50"
+                  className="inline-flex items-center gap-1 rounded-md border border-[#D4D4D8] px-2.5 py-1 text-[11px] font-semibold text-[#09090B] hover:bg-[#F4F5F7]"
                 >
-                  <Download className="h-3.5 w-3.5" />
-                  导出表格 (CSV)
+                  <Download className="h-3 w-3" />
+                  导出 CSV
                 </button>
                 <button
                   type="button"
                   onClick={handleExportDouyinMd}
-                  className="inline-flex items-center gap-1 rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-stone-800"
+                  className="inline-flex items-center gap-1 rounded-md bg-[#09090B] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#27272A]"
                 >
-                  <Download className="h-3.5 w-3.5" />
-                  导出脚本 (MD)
+                  <Download className="h-3 w-3" />
+                  导出 Markdown
                 </button>
               </div>
             </div>
-
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[880px] border-collapse text-left text-xs">
+              <table className="w-full min-w-[680px] border-collapse text-left text-xs">
                 <thead>
-                  <tr className="border-b border-stone-200 bg-stone-50 text-stone-600">
-                    <th className="w-16 rounded-tl-xl px-3 py-3 font-bold">镜头</th>
-                    <th className="w-28 px-3 py-3 font-bold">时间</th>
-                    <th className="w-56 px-3 py-3 font-bold">画面 / 拍摄建议</th>
-                    <th className="min-w-[220px] px-3 py-3 font-bold">口播台词</th>
-                    <th className="w-40 px-3 py-3 font-bold">屏幕大字花字</th>
-                    <th className="w-44 rounded-tr-xl px-3 py-3 font-bold">音效 / 节奏</th>
+                  <tr className="border-b border-[#E6E8EC] bg-[#FAFAFB] text-[11px] text-[#71717A]">
+                    <th className="px-3 py-2.5 font-semibold">镜头</th>
+                    <th className="px-3 py-2.5 font-semibold">时间</th>
+                    <th className="px-3 py-2.5 font-semibold">实拍 / 官网录屏画面</th>
+                    <th className="px-3 py-2.5 font-semibold">官方口播台词</th>
+                    <th className="px-3 py-2.5 font-semibold">极简字幕</th>
+                    <th className="px-3 py-2.5 font-semibold">声音建议</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-stone-100">
-                  {dy.scenes.map((scene) => (
-                    <tr key={scene.sceneNo} className="align-top transition hover:bg-stone-50/70">
-                      <td className="px-3 py-3.5 font-extrabold text-stone-900">镜 {scene.sceneNo}</td>
-                      <td className="px-3 py-3.5 font-mono text-[11px] text-stone-500">{scene.timeRange}</td>
-                      <td className="px-3 py-3.5 leading-relaxed text-stone-700">{scene.visual}</td>
-                      <td className="px-3 py-3.5 font-medium leading-relaxed text-stone-900">{scene.voiceover}</td>
-                      <td className="px-3 py-3.5">
-                        <span className="inline-block rounded-md bg-rose-50 px-2 py-1 font-bold text-rose-700">
-                          {scene.onScreenText}
-                        </span>
-                      </td>
-                      <td className="px-3 py-3.5 leading-relaxed text-stone-500">{scene.audioTip}</td>
+                <tbody className="divide-y divide-[#EFF0F3] text-[#27272A]">
+                  {dy.scenes.map((s) => (
+                    <tr key={s.sceneNo} className="hover:bg-[#FAFAFB]">
+                      <td className="px-3 py-3 font-mono font-semibold text-[#09090B]">0{s.sceneNo}</td>
+                      <td className="px-3 py-3 font-mono text-[11px] text-[#71717A]">{s.timeRange}</td>
+                      <td className="px-3 py-3 leading-relaxed">{s.visual}</td>
+                      <td className="px-3 py-3 leading-relaxed font-medium">{s.voiceover}</td>
+                      <td className="px-3 py-3 font-medium text-[#1D4ED8]">{s.onScreenText}</td>
+                      <td className="px-3 py-3 text-[#71717A]">{s.audioTip}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -795,7 +820,7 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
         </div>
       )}
 
-      {/* ================= 苹果风发布会视频工作台 ================= */}
+      {/* ================= TAB 4：Apple 风官方发布短片 ================= */}
       {activeTab === 'apple_video' && (
         <AppleVideoStudio
           productName={productName}

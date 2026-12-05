@@ -1,72 +1,74 @@
 import { CardTheme, XhsCardSlide } from '../types';
 
-interface ThemePalette {
-  bgTop: string;
-  bgBottom: string;
-  cardBg: string;
+export interface ThemePalette {
+  bg: string;
+  surface: string;
   accent: string;
   accentSoft: string;
   textPrimary: string;
   textSecondary: string;
+  textMuted: string;
   border: string;
   badgeText: string;
+  isDark?: boolean;
 }
 
 export const CARD_THEMES: Record<CardTheme, { name: string; palette: ThemePalette }> = {
-  editorial: {
-    name: '杂志米白',
+  swiss_light: {
+    name: '瑞士极简白',
     palette: {
-      bgTop: '#FFFDF9',
-      bgBottom: '#F5EFE6',
-      cardBg: '#FFFFFF',
-      accent: '#E11D48',
-      accentSoft: '#FFE4E6',
-      textPrimary: '#18181B',
-      textSecondary: '#52525B',
-      border: '#E7E5E4',
-      badgeText: '#BE123C',
+      bg: '#FFFFFF',
+      surface: '#F8F9FB',
+      accent: '#09090B',
+      accentSoft: '#F1F2F5',
+      textPrimary: '#09090B',
+      textSecondary: '#3F3F46',
+      textMuted: '#71717A',
+      border: '#E4E6EB',
+      badgeText: '#18181B',
     },
   },
-  bold_red: {
-    name: '小红书爆款红',
+  linear_slate: {
+    name: '硅谷冷石灰',
     palette: {
-      bgTop: '#FF2442',
-      bgBottom: '#C8102E',
-      cardBg: '#FFFFFF',
-      accent: '#FF2442',
-      accentSoft: '#FFF1F2',
-      textPrimary: '#111827',
-      textSecondary: '#4B5563',
-      border: '#FECDD3',
-      badgeText: '#FFFFFF',
+      bg: '#F4F5F8',
+      surface: '#FFFFFF',
+      accent: '#1D4ED8',
+      accentSoft: '#E8EFFD',
+      textPrimary: '#09090B',
+      textSecondary: '#3F3F46',
+      textMuted: '#71717A',
+      border: '#DFE3EC',
+      badgeText: '#1D4ED8',
     },
   },
-  clean_tech: {
-    name: '清爽科技蓝',
+  obsidian_dark: {
+    name: '苹果极夜黑',
     palette: {
-      bgTop: '#F0F9FF',
-      bgBottom: '#E0F2FE',
-      cardBg: '#FFFFFF',
-      accent: '#0284C7',
-      accentSoft: '#E0F2FE',
-      textPrimary: '#0F172A',
-      textSecondary: '#475569',
-      border: '#BAE6FD',
-      badgeText: '#0369A1',
-    },
-  },
-  dark_contrast: {
-    name: '黑金冲击',
-    palette: {
-      bgTop: '#18181B',
-      bgBottom: '#09090B',
-      cardBg: '#27272A',
-      accent: '#F59E0B',
-      accentSoft: '#451A03',
+      bg: '#09090B',
+      surface: '#121216',
+      accent: '#D6B676',
+      accentSoft: 'rgba(214,182,118,0.14)',
       textPrimary: '#FAFAFA',
       textSecondary: '#D4D4D8',
-      border: '#3F3F46',
-      badgeText: '#FDE68A',
+      textMuted: '#8B8B95',
+      border: '#27272A',
+      badgeText: '#E6CA8E',
+      isDark: true,
+    },
+  },
+  warm_paper: {
+    name: '杂志暖宣纸',
+    palette: {
+      bg: '#F6F4EF',
+      surface: '#FFFFFF',
+      accent: '#991B1B',
+      accentSoft: '#EFECE4',
+      textPrimary: '#141413',
+      textSecondary: '#44403C',
+      textMuted: '#78716C',
+      border: '#D6D1C7',
+      badgeText: '#991B1B',
     },
   },
 };
@@ -123,17 +125,18 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 }
 
 /**
- * 零 API 成本将小红书图文卡片原生绘制为 1080x1440 高清 PNG 并触发下载
+ * 零 API 成本将品牌官方 3:4 画报卡片绘制为 1080×1440 高清 PNG（现代瑞士编辑部网格风）
  */
 export async function exportXhsCardPng(options: {
   slide: XhsCardSlide;
   theme: CardTheme;
   productName: string;
+  eventBadge?: string;
   pageIndex: number;
   totalPages: number;
   heroImageUrl?: string | null;
 }) {
-  const { slide, theme, productName, pageIndex, totalPages, heroImageUrl } = options;
+  const { slide, theme, productName, eventBadge, pageIndex, totalPages, heroImageUrl } = options;
   const width = 1080;
   const height = 1440;
   const canvas = document.createElement('canvas');
@@ -143,202 +146,153 @@ export async function exportXhsCardPng(options: {
   if (!ctx) return;
 
   const p = CARD_THEMES[theme].palette;
-  const isBoldRed = theme === 'bold_red';
+  const padX = 84;
+  const innerW = width - padX * 2;
 
-  // 1. 渐变背景
-  const grad = ctx.createLinearGradient(0, 0, width, height);
-  grad.addColorStop(0, p.bgTop);
-  grad.addColorStop(1, p.bgBottom);
-  ctx.fillStyle = grad;
+  // 1. 纯净高级画布底色（无廉价渐变球）
+  ctx.fillStyle = p.bg;
   ctx.fillRect(0, 0, width, height);
 
-  // 装饰光晕
-  ctx.save();
-  ctx.globalAlpha = theme === 'dark_contrast' ? 0.14 : 0.12;
-  ctx.fillStyle = isBoldRed ? '#FFFFFF' : p.accent;
-  ctx.beginPath();
-  ctx.arc(width - 120, 140, 220, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // 2. 顶部品牌 & 页码栏
-  ctx.font = '600 32px "PingFang SC", "Microsoft YaHei", sans-serif';
-  ctx.fillStyle = isBoldRed ? '#FFFFFF' : p.textSecondary;
-  ctx.fillText(productName || '推流官推荐', 72, 108);
-
-  const pageLabel = `${pageIndex + 1} / ${totalPages}`;
-  const labelW = ctx.measureText(pageLabel).width + 44;
-  drawRoundedRect(ctx, width - 72 - labelW, 70, labelW, 52, 26);
-  ctx.fillStyle = isBoldRed ? 'rgba(255,255,255,0.22)' : p.accentSoft;
-  ctx.fill();
-  ctx.fillStyle = isBoldRed ? '#FFFFFF' : p.badgeText;
-  ctx.font = '700 28px "PingFang SC", "Microsoft YaHei", sans-serif';
-  ctx.fillText(pageLabel, width - 72 - labelW + 22, 106);
-
-  // 3. 主卡片容器
-  const cardX = 64;
-  const cardY = 156;
-  const cardW = width - 128;
-  const cardH = height - 270;
-
-  ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.08)';
-  ctx.shadowBlur = 40;
-  ctx.shadowOffsetY = 18;
-  drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 42);
-  ctx.fillStyle = p.cardBg;
-  ctx.fill();
-  ctx.restore();
-
-  drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 42);
-  ctx.strokeStyle = p.border;
-  ctx.lineWidth = 3;
-  ctx.stroke();
-
-  let cursorY = cardY + 76;
-  const innerX = cardX + 64;
-  const innerW = cardW - 128;
-
-  // 4. Kicker 顶部小标签
-  ctx.font = '700 32px "PingFang SC", "Microsoft YaHei", sans-serif';
-  const kickerW = Math.min(ctx.measureText(slide.kicker).width + 52, innerW);
-  drawRoundedRect(ctx, innerX, cursorY - 38, kickerW, 56, 16);
-  ctx.fillStyle = p.accentSoft;
-  ctx.fill();
-  ctx.fillStyle = theme === 'dark_contrast' ? '#FDE68A' : p.accent;
-  ctx.fillText(slide.kicker, innerX + 26, cursorY);
-
-  cursorY += 86;
-
-  // 5. 超大主标题
-  ctx.font = '800 66px "PingFang SC", "Microsoft YaHei", sans-serif';
+  // 2. 顶部极细瑞士刊头栏
+  ctx.font = '600 26px "PingFang SC", "Microsoft YaHei", sans-serif';
   ctx.fillStyle = p.textPrimary;
-  const headlineLines = wrapLines(ctx, slide.headline, innerW, 3);
-  for (const line of headlineLines) {
-    ctx.fillText(line, innerX, cursorY);
-    cursorY += 86;
+  ctx.fillText(`${productName || 'OFFICIAL'} · 官方发布`, padX, 108);
+
+  const rightHeader = eventBadge
+    ? `${eventBadge}   |   0${pageIndex + 1} / 0${totalPages}`
+    : `OFFICIAL DISPATCH   |   0${pageIndex + 1} / 0${totalPages}`;
+  ctx.font = '500 24px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+  ctx.fillStyle = p.textMuted;
+  const rhW = ctx.measureText(rightHeader).width;
+  ctx.fillText(rightHeader, width - padX - rhW, 108);
+
+  // 刊头下方 2px 精细分割线
+  ctx.fillStyle = p.border;
+  ctx.fillRect(padX, 142, innerW, 2);
+
+  let cursorY = 224;
+
+  // 3. 栏目小标（Kicker）
+  if (slide.kicker) {
+    ctx.font = '600 26px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = p.accent;
+    ctx.fillText(slide.kicker.toUpperCase(), padX, cursorY);
+    cursorY += 58;
   }
 
-  cursorY += 12;
+  // 4. 杂志级大主标题
+  const headlineSize = slide.pageType === 'cover' ? 76 : 64;
+  ctx.font = `700 ${headlineSize}px "PingFang SC", "Microsoft YaHei", sans-serif`;
+  ctx.fillStyle = p.textPrimary;
+  const headLines = wrapLines(ctx, slide.headline || '', innerW, 3);
+  for (const line of headLines) {
+    ctx.fillText(line, padX, cursorY);
+    cursorY += headlineSize * 1.32;
+  }
 
-  // 6. 副标题
-  ctx.font = '500 36px "PingFang SC", "Microsoft YaHei", sans-serif';
-  ctx.fillStyle = p.textSecondary;
-  const subLines = wrapLines(ctx, slide.subline, innerW, 3);
-  for (const line of subLines) {
-    ctx.fillText(line, innerX, cursorY);
-    cursorY += 52;
+  // 5. 克制副标题
+  if (slide.subline) {
+    cursorY += 10;
+    ctx.font = '400 34px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = p.textSecondary;
+    const subLines = wrapLines(ctx, slide.subline, innerW, 3);
+    for (const line of subLines) {
+      ctx.fillText(line, padX, cursorY);
+      cursorY += 50;
+    }
   }
 
   cursorY += 28;
+  ctx.fillStyle = p.border;
+  ctx.fillRect(padX, cursorY, 72, 4);
+  cursorY += 52;
 
-  // 7. 如果是封面页且有产品图/AI图，则优雅嵌入展示图
+  // 6. 封面实景配图（仅在第一页且用户启用时绘制，细线边框裁切）
   if (slide.pageType === 'cover' && heroImageUrl) {
     try {
       const img = await loadImage(heroImageUrl);
-      const boxH = 380;
+      const boxH = 420;
       ctx.save();
-      drawRoundedRect(ctx, innerX, cursorY, innerW, boxH, 28);
+      drawRoundedRect(ctx, padX, cursorY, innerW, boxH, 16);
       ctx.clip();
-
-      // Cover crop
-      const scale = Math.max(innerW / img.width, boxH / img.height);
-      const drawW = img.width * scale;
-      const drawH = img.height * scale;
-      const offsetX = innerX + (innerW - drawW) / 2;
-      const offsetY = cursorY + (boxH - drawH) / 2;
-      ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+      const imgRatio = img.width / img.height;
+      const boxRatio = innerW / boxH;
+      let dw = innerW;
+      let dh = boxH;
+      let dx = padX;
+      let dy = cursorY;
+      if (imgRatio > boxRatio) {
+        dw = boxH * imgRatio;
+        dx = padX - (dw - innerW) / 2;
+      } else {
+        dh = innerW / imgRatio;
+        dy = cursorY - (dh - boxH) / 2;
+      }
+      ctx.drawImage(img, dx, dy, dw, dh);
       ctx.restore();
 
-      drawRoundedRect(ctx, innerX, cursorY, innerW, boxH, 28);
       ctx.strokeStyle = p.border;
       ctx.lineWidth = 2;
+      drawRoundedRect(ctx, padX, cursorY, innerW, boxH, 16);
       ctx.stroke();
 
-      cursorY += boxH + 38;
+      cursorY += boxH + 44;
     } catch {
-      // 图片加载失败时忽略并继续绘制文字
+      // 图片跨域或加载失败时静默降级为纯排版画报
     }
   }
 
-  // 8. 要点列表区域
-  const bullets = slide.bullets || [];
-  if (slide.pageType === 'cover' && heroImageUrl) {
-    // 封面有图时，用横向标签 pill 排列
-    let pillX = innerX;
-    let pillY = cursorY;
-    ctx.font = '700 30px "PingFang SC", "Microsoft YaHei", sans-serif';
-    for (const b of bullets.slice(0, 3)) {
-      const text = `✦ ${b}`;
-      const w = Math.min(ctx.measureText(text).width + 44, innerW);
-      if (pillX + w > innerX + innerW) {
-        pillX = innerX;
-        pillY += 74;
-      }
-      drawRoundedRect(ctx, pillX, pillY, w, 58, 29);
-      ctx.fillStyle = p.accentSoft;
-      ctx.fill();
-      ctx.fillStyle = theme === 'dark_contrast' ? '#FDE68A' : p.accent;
-      ctx.fillText(text, pillX + 22, pillY + 40);
-      pillX += w + 18;
-    }
-  } else {
-    // 竖向要点卡片
-    for (let i = 0; i < bullets.length; i++) {
-      const item = bullets[i];
-      ctx.font = '600 34px "PingFang SC", "Microsoft YaHei", sans-serif';
-      const lines = wrapLines(ctx, item, innerW - 108, 3);
-      const itemH = Math.max(96, lines.length * 48 + 44);
+  // 7. 结构化要点列表（清晰编号 + 精细表面块）
+  const bullets = (slide.bullets || []).slice(0, 4);
+  for (let i = 0; i < bullets.length; i++) {
+    const bulletText = bullets[i];
+    ctx.font = '500 32px "PingFang SC", "Microsoft YaHei", sans-serif';
+    const bLines = wrapLines(ctx, bulletText, innerW - 110, 2);
+    const boxH = Math.max(96, bLines.length * 46 + 44);
+    if (cursorY + boxH > height - 170) break;
 
-      if (cursorY + itemH > cardY + cardH - 110) break;
+    drawRoundedRect(ctx, padX, cursorY, innerW, boxH, 14);
+    ctx.fillStyle = p.surface;
+    ctx.fill();
+    ctx.strokeStyle = p.border;
+    ctx.lineWidth = 2;
+    ctx.stroke();
 
-      drawRoundedRect(ctx, innerX, cursorY, innerW, itemH, 22);
-      ctx.fillStyle = theme === 'dark_contrast' ? '#18181B' : '#F8FAFC';
-      ctx.fill();
+    // 序号
+    ctx.font = '700 28px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    ctx.fillStyle = p.accent;
+    ctx.fillText(`0${i + 1}`, padX + 30, cursorY + 56);
 
-      // 序号圆点
-      ctx.beginPath();
-      ctx.arc(innerX + 42, cursorY + 48, 20, 0, Math.PI * 2);
-      ctx.fillStyle = p.accent;
-      ctx.fill();
+    // 文本
+    ctx.font = '500 31px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = p.textPrimary;
+    bLines.forEach((line, idx) => {
+      ctx.fillText(line, padX + 96, cursorY + 56 + idx * 44);
+    });
 
-      ctx.fillStyle = '#FFFFFF';
-      ctx.font = '800 24px "PingFang SC", sans-serif';
-      ctx.fillText(String(i + 1), innerX + 35, cursorY + 56);
-
-      ctx.fillStyle = p.textPrimary;
-      ctx.font = '600 34px "PingFang SC", "Microsoft YaHei", sans-serif';
-      let ly = cursorY + 56;
-      for (const l of lines) {
-        ctx.fillText(l, innerX + 82, ly);
-        ly += 48;
-      }
-      cursorY += itemH + 22;
-    }
+    cursorY += boxH + 22;
   }
 
-  // 9. 卡片底部引导条
-  const footerY = cardY + cardH - 54;
-  ctx.strokeStyle = p.border;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(innerX, footerY - 46);
-  ctx.lineTo(innerX + innerW, footerY - 46);
-  ctx.stroke();
+  // 8. 底部官方落版栏
+  const footY = height - 112;
+  ctx.fillStyle = p.border;
+  ctx.fillRect(padX, footY - 40, innerW, 2);
 
-  ctx.font = '600 30px "PingFang SC", "Microsoft YaHei", sans-serif';
-  ctx.fillStyle = p.accent;
-  ctx.fillText(slide.footerNote || '点赞收藏备用', innerX, footerY);
-
-  // 最底部水印标注
   ctx.font = '500 26px "PingFang SC", "Microsoft YaHei", sans-serif';
-  ctx.fillStyle = isBoldRed ? 'rgba(255,255,255,0.8)' : p.textSecondary;
-  ctx.fillText('由 推流官 FlowPilot 生成 · 1080×1440 小红书高清规格', 72, height - 48);
+  ctx.fillStyle = p.textMuted;
+  ctx.fillText(slide.footerNote || '品牌官方发布 · FlowPilot Editorial', padX, footY + 6);
 
-  // 下载 PNG
-  const link = document.createElement('a');
-  const safeName = (productName || 'xiaohongshu').replace(/[\\/:*?"<>|]/g, '');
-  link.download = `${safeName}-小红书卡片-P${pageIndex + 1}.png`;
-  link.href = canvas.toDataURL('image/png', 1.0);
-  link.click();
+  const brandMark = productName || 'FlowPilot';
+  ctx.font = '600 26px "PingFang SC", "Microsoft YaHei", sans-serif';
+  ctx.fillStyle = p.textPrimary;
+  const bmW = ctx.measureText(brandMark).width;
+  ctx.fillText(brandMark, width - padX - bmW, footY + 6);
+
+  // 触发下载
+  const dataUrl = canvas.toDataURL('image/png');
+  const a = document.createElement('a');
+  const safeName = (productName || 'official').replace(/[\\/:*?"<>|]/g, '');
+  a.download = `${safeName}-官方画报-${pageIndex + 1}.png`;
+  a.href = dataUrl;
+  a.click();
 }

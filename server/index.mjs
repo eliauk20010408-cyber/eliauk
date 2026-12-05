@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
 import { renderApplePromoVideo, GENERATED_VIDEOS_DIR } from './appleVideoRenderer.mjs';
 import { fetchWebsiteSnapshot } from './urlFetcher.mjs';
+import { getUpcomingRealWorldEvents } from './eventCalendar.mjs';
 import {
   callGeminiJson,
   validateAndNormalizeInsight,
@@ -92,6 +93,14 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+// Day 3 新增：现实事件日历雷达（根据当前真实日期 + 产品关键词，返回近期倒计时现实节点）
+app.get('/api/events', (req, res) => {
+  const q = String(req.query?.q || '');
+  const limit = Math.min(12, Math.max(1, Number(req.query?.limit || 6)));
+  const result = getUpcomingRealWorldEvents({ productText: q, limit });
+  res.json(result);
+});
+
 // Day 3 新增：安全抓取客户官网卖点（内置 SSRF 防护 + 大小/超时熔断 + 内容指纹）
 app.post('/api/fetch-url', async (req, res) => {
   try {
@@ -112,83 +121,105 @@ app.post('/api/fetch-url', async (req, res) => {
   }
 });
 
-// 第一步：产品优点分析 + 站在用户立场挖掘宣传点
+// 第一步：产品事实分析 + 结合现实事件挖掘品牌官方传播选题
 app.post('/api/analyze', async (req, res) => {
   try {
     const {
       productName = '',
       productDescription = '',
       targetAudience = '',
-      goal = 'traffic',
+      goal = 'authority',
+      realWorldEvent = null,
       images = [],
       avoidAngles = [],
       model = process.env.GEMINI_TEXT_MODEL || 'gemini-4-hydrogen',
     } = req.body || {};
 
     if (!productDescription.trim()) {
-      return res.status(400).json({ error: '请先输入产品介绍或功能说明' });
+      return res.status(400).json({ error: '请先输入或抓取产品官网介绍' });
     }
 
     const apiKey = getApiKey(req);
     if (!apiKey) {
       return res.status(401).json({
-        error: '尚未配置 Gemini API Key。请在右上角「API 与模型设置」中填入 Key，或开启「演示模式」先体验完整流程。',
+        error: '尚未配置 Gemini API Key。请在右上角「API 设置」中填入 Key，或开启「演示模式」体验完整流程。',
       });
     }
 
+    const todayStr = new Date().toLocaleDateString('zh-CN', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    });
+
     const goalMap = {
-      traffic: '吸引更多潜在用户点击、访问、下载或试用（最大化点击率与好奇心）',
-      leads: '让高意向客户产生信任并主动私信、评论求链接或留下联系方式',
-      conversion: '直接种草并促成下单/付费体验（强化痛点紧迫感与性价比）',
+      authority: '建立品牌专业信任度与行业话语权，让目标用户在官网或官方账号看到后产生深度认可',
+      traffic: '结合当下现实节点提供有价值的官方指南或专题，自然吸引潜在用户访问官网体验产品',
+      conversion: '清晰展示产品在当前时间节点的实际价值与服务方案，促成理性试用、预约或付费',
+      leads: '面向企业或高意向用户输出权威案例与方案说明，引导通过官网或官方渠道咨询对接',
     };
 
-    const promptText = `你是一位深耕抖音和小红书的顶级增长营销专家 + 消费者心理洞察师。
-你的任务不是写自嗨的官方广告，而是帮商家彻底看懂自己的产品，然后**完全站在“客户的客户（终端消费者）”的立场上**，找出最能让普通用户在刷手机的 2 秒内停下来、产生共鸣并愿意去访问/使用的宣传卖点。
+    const eventSection = realWorldEvent?.title
+      ? `【本次重点结合的现实事件 / 真实时间节点（必须作为核心上下文自然融入）】
+- 当前日期：${todayStr}
+- 现实事件：${realWorldEvent.title}（${realWorldEvent.dateText || ''} ${realWorldEvent.timingBadge || ''}）
+- 事件关联提示：${realWorldEvent.angleHint || '请把正在发生的现实时间节点与产品解决的实际问题自然衔接，不生硬蹭热点'}`
+      : `【当前日期】${todayStr}（未指定单一事件，请结合当下季节与目标用户近期最真实的日常处境切入）`;
 
-【待分析产品信息】
-- 产品名称：${productName || '（未填写，请从介绍中识别）'}
-- 产品介绍与功能：
+    const promptText = `你是一位资深品牌内容总监与企业官网编辑部负责人（参考 Apple Newsroom、Notion、Linear、飞书官方账号的发声水准）。
+你的任务是帮客户以**品牌官方账号**的身份，结合**真实世界正在发生的现实时间节点**，提炼出体面、克制、有信息量、能直接发布在**品牌官网动态、官方公众号、官方小红书和官方视频号**上的核心传播选题。
+
+【严禁事项（红线）】
+- 严禁写成营销号、水军小号、假装路人安利或刷评论口吻！
+- 严禁出现“家人们谁懂啊”“绝绝子”“智商税打脸”“评论区扣666”“实测避坑血泪史”“全网最牛”等浮夸低质营销词。
+- 必须堂堂正正以**品牌官方 / 产品团队**的口吻，用事实、场景、具体能力和对用户当下真实处境的理解来赢得信任。
+
+${eventSection}
+
+【待分析品牌与产品事实】
+- 品牌/产品名称：${productName || '（请从产品介绍中识别）'}
+- 官网与产品事实：
 ${productDescription}
-- 商家预估的目标客群：${targetAudience || '（未指定，请你根据产品精准推断最容易买单的人群）'}
-- 核心推广目标：${goalMap[goal] || goalMap.traffic}
-${images.length > 0 ? `- 商家同时上传了 ${images.length} 张产品实拍/截图，请结合图片里的视觉卖点一起分析。` : ''}
+- 预设目标受众：${targetAudience || '（未指定，请根据产品与当前现实节点精准判断）'}
+- 本次官方传播目标：${goalMap[goal] || goalMap.traffic}
+${images.length > 0 ? `- 客户同时上传了 ${images.length} 张产品实拍/界面截图，请结合图片中的真实细节一起分析。` : ''}
 ${
   Array.isArray(avoidAngles) && avoidAngles.length > 0
-    ? `- 【去重约束 · 过去 14 天已推送过以下角度，本次严禁重复，必须挖掘全新切入点】：\n  ${avoidAngles
+    ? `- 【14 天去重约束 · 以下传播角度近期已发布过，本次严禁重复】：\n  ${avoidAngles
         .slice(0, 14)
         .map((a, i) => `${i + 1}. ${String(a)}`)
         .join('\n  ')}`
     : ''
 }
 
-请严格按照以下 JSON 格式返回结果（不要输出任何 Markdown 解释文字，只输出合法 JSON，全部使用自然、接地气的简体中文）：
+请严格按照以下 JSON 格式返回结果（只输出合法 JSON，全部使用克制、专业、自然流畅的简体中文）：
 {
-  "productSummary": "用一句大白话说清楚这个产品到底帮用户解决了什么问题（不超过35字）",
-  "inferredAudience": "精准描述最容易买单的 1~2 类具体人群及他们的典型生活/工作场景",
-  "coreStrengths": ["硬核优势1（翻译成用户能感知的好处）", "硬核优势2", "硬核优势3"],
-  "hiddenOpportunity": "商家自己可能没意识到、但在抖音/小红书上特别容易出圈的隐藏卖点或情绪价值",
+  "productSummary": "用一句简洁克制的官方定位语说清产品核心价值（不超过36字）",
+  "inferredAudience": "精准描述在当前时间节点下，最需要本产品的 1~2 类人群及他们此刻的真实处境",
+  "coreStrengths": ["可验证的产品事实优势1", "可验证的产品事实优势2", "可验证的产品事实优势3"],
+  "hiddenOpportunity": "结合当前现实时间节点，品牌官方最容易建立专业好感与差异化信任的切入机会",
   "angles": [
     {
       "id": "angle-1",
-      "category": "痛点直击",
-      "badge": "高点击潜力",
-      "customerVoice": "用第一人称写出目标用户平时的真实吐槽或焦虑（例如：'每次……都快崩溃了'）",
-      "hookTitle": "一句极具吸引力的核心宣传卖点/钩子（15~28字，说人话、有画面感）",
-      "productSupport": "产品具体靠什么功能/特性来兑现这个卖点",
-      "whyItWorks": "从用户心理说明为什么这个点能吸引他点击访问和使用",
-      "bestPlatforms": ["xiaohongshu", "douyin"]
+      "category": "现实节点专题",
+      "badge": "官网首推",
+      "customerVoice": "描述目标用户在当前时间节点面临的真实处境与核心难题（客观写实，非夸张吐槽）",
+      "hookTitle": "适合官方专栏或画报主标题的传播切入点（16~30字，有信息密度、克制体面）",
+      "productSupport": "产品具体靠哪项真实功能、标准或交付机制来承接这个现实需求",
+      "whyItWorks": "从品牌信任与信息价值角度说明为什么官方发这个内容能让目标客户愿意点击访问官网",
+      "bestPlatforms": ["website", "xiaohongshu", "douyin"]
     }
   ]
 }
 
 要求：
-1. angles 数组必须恰好包含 **5 个**角度截然不同的宣传点，分别覆盖：
-   - 痛点直击（解决最烦人的麻烦）
-   - 效率/省钱对比（用前后对比或算账打动人）
-   - 真实场景代入（某个高频具体时刻）
-   - 反常识/惊喜卖点（打破认知、引发好奇点击）
-   - 情绪/体验共鸣（让人觉得懂自己、想收藏转发）
-2. 严禁使用“行业领先”“全方位赋能”“革命性体验”等空洞 AI 广告词，必须像真实用户聊天一样具体、锋利、有场景感。`;
+1. angles 数组必须恰好包含 **5 个**角度不同的官方传播选题，分别覆盖：
+   - 现实节点专题（紧扣当前现实事件与倒计时处境）
+   - 实用方法论指南（先输出高质量行业/场景干货清单，再自然给出产品支持）
+   - 产品标准与事实拆解（公开产品背后的技术原理、交付标准或真实数据对比）
+   - 典型使用场景实录（聚焦一个具体、真实的高频工作/学习/生活片段）
+   - 品牌立场与长期价值（阐释品牌为什么做这件事，建立长期专业信赖）
+2. 所有表达必须像一线科技或消费品牌官方编辑部撰写，干净、克制、有事实依据。`;
 
     const parts = [{ text: promptText }];
 
@@ -227,115 +258,150 @@ ${
   }
 });
 
-// 第二步：围绕选中的宣传点，生成小红书/抖音推广物料
+// 第二步：围绕选中的官方选题与现实节点，生成品牌官方可发布物料
 app.post('/api/generate', async (req, res) => {
   try {
     const {
       productName = '',
+      websiteUrl = '',
       productDescription = '',
       goal = 'traffic',
+      realWorldEvent = null,
       insightSummary = '',
       selectedAngles = [],
-      platforms = ['xiaohongshu', 'douyin'],
-      tone = 'authentic',
+      platforms = ['website', 'xiaohongshu', 'douyin'],
+      tone = 'editorial',
       model = process.env.GEMINI_TEXT_MODEL || 'gemini-4-hydrogen',
     } = req.body || {};
 
     if (!selectedAngles.length) {
-      return res.status(400).json({ error: '请至少勾选 1 个宣传点再生成物料' });
+      return res.status(400).json({ error: '请至少勾选 1 个官方传播选题再生成物料' });
     }
 
     const apiKey = getApiKey(req);
     if (!apiKey) {
       return res.status(401).json({
-        error: '尚未配置 Gemini API Key。请在右上角「API 与模型设置」中填入 Key，或开启「演示模式」。',
+        error: '尚未配置 Gemini API Key。请在右上角「API 设置」中填入 Key，或开启「演示模式」。',
       });
     }
 
     const toneMap = {
-      authentic: '真实用户种草/自来水测评感（像朋友真心安利，有细节、不硬广、降低防备心）',
-      educational: '高价值干货/效率科普感（先给方法论或避坑知识，再自然引出产品，高收藏率）',
-      sharp: '犀利痛点吐槽/强反转风格（开头扎心直戳痛点，节奏快、强对比、高完播高评论）',
+      editorial: '品牌官方克制专业口吻（参考 Apple Newsroom / Notion / Linear 官方文章：客观、克制、注重事实与细节，零夸张感）',
+      insight: '节点深度观察与实用指南口吻（结合当前现实时间节点，先提供真正帮得上忙的方法论或清单一览，再自然呈现官方产品方案）',
+      founder: '产品团队 / 创始人真诚自述口吻（以品牌官方团队第一人称讲述为什么在这个节点推出这项能力或专题，有温度、无油腻套话）',
+      authentic: '品牌官方克制专业口吻（客观、真诚、重事实）',
+      educational: '节点深度观察与实用指南口吻',
+      sharp: '产品团队直言核心问题口吻',
     };
 
     const goalMap = {
-      traffic: '引导用户去搜索/点击/试用产品',
-      leads: '引导用户在评论区扣关键词或私信咨询获取',
-      conversion: '打消顾虑并促成立即体验或下单',
+      authority: '塑造品牌专业口碑与权威可信度',
+      traffic: '通过有价值的节点内容自然引导访问官网体验',
+      conversion: '清晰交代产品能力与服务说明，促成理性试用或订阅',
+      leads: '展示方案价值并引导高意向客户通过官方通道联系',
     };
 
+    const needWebsite = platforms.includes('website') || !platforms.length;
     const needXhs = platforms.includes('xiaohongshu');
     const needDouyin = platforms.includes('douyin');
 
     const anglesText = selectedAngles
       .map(
         (a, idx) =>
-          `${idx + 1}. 【${a.category}】宣传钩子：${a.hookTitle}\n   - 用户痛点原话：${a.customerVoice}\n   - 产品支撑功能：${a.productSupport}`
+          `${idx + 1}. 【${a.category}】官方选题：${a.hookTitle}\n   - 现实处境：${a.customerVoice}\n   - 产品事实支撑：${a.productSupport}`
       )
       .join('\n');
 
-    const promptText = `你是一位操盘过上百篇小红书万赞笔记和抖音百万播放短视频的爆款内容总监。
-现在请严格围绕客户**已经选定的核心宣传点**，生成可以直接发布、高吸引力的推广物料。
+    const eventDesc = realWorldEvent?.title
+      ? `${realWorldEvent.title}（${realWorldEvent.dateText || ''} ${realWorldEvent.timingBadge || ''}）`
+      : '当下近期日常业务与生活节点';
 
-【产品信息】
-- 产品名称：${productName || '目标产品'}
-- 产品核心价值：${insightSummary}
-- 产品详情参考：${productDescription}
-- 推广目标：${goalMap[goal] || goalMap.traffic}
-- 内容风格：${toneMap[tone] || toneMap.authentic}
+    const promptText = `你是一家顶级品牌官方内容编辑部的主编。
+现在请严格围绕客户选定的**官方传播选题**与**现实时间节点**，生成一套可以直接发布在**品牌自己官网动态、微信公众号、官方小红书和官方视频号/抖音**上的专业宣传物料。
 
-【用户钦点的核心宣传点（必须作为整篇内容的重中之重）】
+【硬性品质红线】
+1. 全篇必须以**品牌官方账号 / 产品团队**身份发声，严禁伪装成路人小号或营销号！
+2. 严禁使用“家人们谁懂啊”“实测打脸”“评论区扣666”“绝对第一”“100%有效”等廉价营销词或堆砌 emoji。
+3. 必须自然融入所选现实时间节点（${eventDesc}），做到言之有物、有事实、有克制的专业美感。
+
+【品牌与节点信息】
+- 品牌/产品名称：${productName || '目标品牌'}
+- 品牌官网：${websiteUrl || '品牌官网'}
+- 核心价值定位：${insightSummary}
+- 产品详情事实：${productDescription}
+- 结合现实事件：${eventDesc}
+- 传播目标：${goalMap[goal] || goalMap.traffic}
+- 官方调性：${toneMap[tone] || toneMap.editorial}
+
+【选定的核心传播选题】
 ${anglesText}
 
-请严格返回以下 JSON 结构（不要包含多余说明文字，全部使用自然流畅的简体中文，避免触发小红书/抖音极限词如“第一、绝对、最好、100%有效”）：
+请严格返回以下 JSON 结构（只输出合法 JSON，全部使用干净专业的简体中文）：
 {
-  "strategyNote": "一句话说明这套物料是如何把所选宣传点转化为高点击、高访问动作的",
+  "strategyNote": "一句话说明本次官方内容如何把现实时间节点与产品真实能力自然结合",
+  ${
+    needWebsite
+      ? `"websiteArticle": {
+    "kicker": "刊头短标（例如：官方专栏 · 12.19 考研节点专题）",
+    "title": "官网动态 / 公众号官方主标题（18~32字，有信息密度、克制有力量）",
+    "subtitle": "副标题/导语（45~80字，交代当下时间节点与文章核心价值）",
+    "eventTieIn": "一句话说明本文结合的现实时间节点与发布时机",
+    "sections": [
+      { "heading": "一、小节标题（直指现实处境或核心问题）", "content": "120~180字严谨流畅的官方正文段落" },
+      { "heading": "二、小节标题（展开产品事实能力与方法）", "content": "120~180字严谨流畅的官方正文段落" },
+      { "heading": "三、小节标题（在这个时间节点如何使用与获得支持）", "content": "100~160字清晰落地的官方指引" }
+    ],
+    "closingCta": "克制体面的官方落版行动引导（例如引导访问官网专题页体验，不叫卖）",
+    "seoKeywords": ["关键词1", "关键词2", "关键词3", "关键词4"]
+  },`
+      : ''
+  }
   ${
     needXhs
       ? `"xiaohongshu": {
     "titles": [
-      { "title": "备选标题1（20字以内，带吸睛数字/痛点/反差，符合小红书调性）", "reason": "为什么点击率高" },
-      { "title": "备选标题2", "reason": "点击逻辑" },
-      { "title": "备选标题3", "reason": "点击逻辑" }
+      { "title": "官方图文备选标题1（20字内，克制清晰、结合节点）", "reason": "信息价值与点击逻辑" },
+      { "title": "官方图文备选标题2（20字内）", "reason": "信息价值与点击逻辑" },
+      { "title": "官方图文备选标题3（20字内）", "reason": "信息价值与点击逻辑" }
     ],
-    "body": "完整的小红书种草正文（350~550字，短段落，合理穿插 emoji 提升可读性，真实自然，结尾带不生硬的互动/引导访问话术）",
-    "hashtags": ["#标签1", "#标签2", "#标签3", "#标签4", "#标签5", "#标签6"],
+    "body": "品牌官方账号图文正文（300~450字，结构清爽、分点明确、克制使用极少或不使用 emoji，像优秀品牌官方号一样专业真诚，结尾自然给出官网体验指引）",
+    "hashtags": ["#官方话题1", "#节点话题2", "#行业标签3", "#品牌名4"],
     "slides": [
       {
         "pageType": "cover",
-        "kicker": "顶部小标（4~8字，如：实测避坑 / 打工人必备）",
-        "headline": "封面超大主标题（10~18字，极强视觉冲击）",
-        "subline": "封面副标题（15~24字，补充利益点）",
-        "bullets": ["核心关键词1", "核心关键词2"],
-        "footerNote": "底部引导（如：左滑看实测对比 →）"
+        "kicker": "顶部刊头标（例如：12.19 节点观察 · 官方指南）",
+        "headline": "封面主标题（10~18字，有设计感与信息感）",
+        "subline": "封面副标题（15~24字，点出核心事实）",
+        "bullets": ["核心要点1", "核心要点2"],
+        "footerNote": "品牌官方发布 · 滑动查看完整说明"
       },
       {
         "pageType": "pain",
-        "kicker": "01 / 你是不是也这样？",
-        "headline": "痛点共鸣页标题（10~16字）",
-        "subline": "一句话点出痛点场景",
-        "bullets": ["具体痛点1（简短有力）", "具体痛点2", "具体痛点3"],
-        "footerNote": "继续左滑看解法 →"
+        "kicker": "01 / 当下真实处境",
+        "headline": "节点核心挑战标题（10~16字）",
+        "subline": "客观概括用户在当前节点面临的效率或质量难题",
+        "bullets": ["真实问题1", "真实问题2", "真实问题3"],
+        "footerNote": "官方观察整理"
       },
       {
         "pageType": "value",
-        "kicker": "02 / 核心亮点拆解",
-        "headline": "产品爽点页标题（10~16字）",
-        "subline": "用结果说话，而非枯燥参数",
-        "bullets": ["亮点体验1", "亮点体验2", "亮点体验3"],
-        "footerNote": "真实使用体验整理"
+        "kicker": "02 / 产品事实方案",
+        "headline": "产品如何解决（10~16字）",
+        "subline": "用具体标准、机制或实测结果说话",
+        "bullets": ["产品能力1", "产品能力2", "产品能力3"],
+        "footerNote": "所有功能均可在官网核验"
       },
       {
         "pageType": "cta",
-        "kicker": "03 / 适合谁 & 怎么用",
-        "headline": "行动召唤页标题（10~16字）",
-        "subline": "降低决策门槛，鼓励立刻体验",
-        "bullets": ["推荐人群1", "推荐人群2", "如何开始体验/获取"],
-        "footerNote": "收藏备用 · 评论区可交流"
+        "kicker": "03 / 节点使用指引",
+        "headline": "快速上手与官方支持（10~16字）",
+        "subline": "清晰交代适用人群与官网访问方式",
+        "bullets": ["适用场景1", "适用场景2", "官网体验路径"],
+        "footerNote": "品牌官方出品 · 欢迎收藏查阅"
       }
     ],
-    "imagePrompt": "一段可直接发给 AI 生图模型的高质感配图提示词（描述干净、真实生活场景化的产品视觉氛围，画面中不要出现乱码文字）",
-    "complianceTips": ["防限流提醒1（针对当前产品的具体注意事项）", "防限流提醒2"]
+    "imagePrompt": "一段可直接发给 AI 生图模型的高级商业编辑摄影提示词（极简光影、自然真实办公/学习/生活环境，无乱码文字）",
+    "complianceTips": ["发布前事实与合规自查提醒1", "发布前事实与合规自查提醒2"]
   },`
       : ''
   }
@@ -343,73 +409,73 @@ ${anglesText}
     needDouyin
       ? `"douyin": {
     "hooks": [
-      { "hook": "黄金前3秒口播钩子1（直接抓住注意力）", "visualTip": "前3秒配合的画面动作", "reason": "为什么能拉高3秒留存" },
-      { "hook": "黄金前3秒口播钩子2", "visualTip": "画面动作", "reason": "留存逻辑" },
-      { "hook": "黄金前3秒口播钩子3", "visualTip": "画面动作", "reason": "留存逻辑" }
+      { "hook": "官方短视频开篇第一句1（结合现实节点，克制有张力）", "visualTip": "对应的真实场景/产品界面画面", "reason": "为什么能留住精准目标用户" },
+      { "hook": "官方短视频开篇第一句2", "visualTip": "对应画面", "reason": "留存逻辑" },
+      { "hook": "官方短视频开篇第一句3", "visualTip": "对应画面", "reason": "留存逻辑" }
     ],
-    "estimatedSeconds": 42,
-    "fullVoiceover": "完整的35~55秒短视频口播逐字稿，口语化短句、节奏紧凑、好读不拗口",
-    "jianyingText": "专门整理好、可直接复制到剪映【图文成片】功能的分段纯文案（不含镜头提示词，每句一行）",
+    "estimatedSeconds": 40,
+    "fullVoiceover": "完整的35~50秒品牌官方口播逐字稿，语速平稳清晰、专业真诚、像优质品牌宣传短片或产品经理讲解",
+    "jianyingText": "分段整理好、可直接用于视频字幕与配音的纯口播文案（每句一行）",
     "scenes": [
       {
         "sceneNo": 1,
-        "timeRange": "00:00-00:03",
-        "visual": "具体拍摄/录屏/素材画面描述",
-        "voiceover": "该镜头的口播台词",
-        "onScreenText": "屏幕大字花字（8字以内）",
-        "audioTip": "音效或BGM节奏建议"
+        "timeRange": "00:00-00:05",
+        "visual": "真实场景实拍或官网产品录屏画面描述",
+        "voiceover": "该镜头官方口播台词",
+        "onScreenText": "极简屏幕字幕（8字以内）",
+        "audioTip": "克制背景乐或环境音建议"
       }
     ],
-    "videoTitle": "抖音发布标题（带吸睛点，30字内）",
-    "hashtags": ["#抖音话题1", "#抖音话题2", "#抖音话题3", "#抖音话题4"],
-    "pinnedComment": "发布后立刻置顶的第一条评论（自然引导用户点击/搜索/私信，提高访问率）",
-    "replyScripts": ["面对‘怎么用/在哪看’的回复话术", "面对‘贵不贵/靠谱吗’的回复话术"]
+    "videoTitle": "官方视频号 / 抖音发布标题（30字内，克制专业）",
+    "hashtags": ["#话题1", "#话题2", "#话题3", "#话题4"],
+    "pinnedComment": "官方账号置顶说明（提供官网链接指引、节点专题入口或使用帮助，不装路人）",
+    "replyScripts": ["官方公开答疑 Q1（回应适用范围或收费透明度）", "官方公开答疑 Q2（回应数据安全或交付标准）"]
   },`
       : ''
   }
   "appleVideo": {
-    "openingLine1": "苹果发布会纯黑开场第一句（6~10字，直戳痛点）",
-    "openingLine2": "开场卡点反转第二句（6~10字，有锋芒）",
-    "heroTagline": "产品登场极简核心主张（8~12字）",
-    "heroSubtitle": "一句话三大核心亮点（用 × 分隔）",
-    "feature1Label": "01 / 核心卖点一标签（6字内）",
-    "feature1Title1": "卖点一大标题第一行（6~8字）",
-    "feature1Title2": "卖点一大标题第二行（6~8字）",
-    "calloutTitle": "产品局部拆解指引主标（6~8字）",
-    "calloutSub": "局部指引副说明（10~14字）",
-    "feature2Label": "02 / 核心卖点二标签（6字内）",
-    "feature2Title1": "卖点二大标题第一行（6~8字）",
-    "feature2Title2": "卖点二大标题第二行（6~8字）",
-    "hudBadge": "仪表盘圆环内4字标签（如：极速运行）",
-    "hudMetric": "大号视觉冲击指标（如：3.0s 或 90秒 或 25:00 或 ¥3/杯）",
+    "openingLine1": "纯黑开场第一句（6~10字，呼应现实节点）",
+    "openingLine2": "开场转折第二句（6~10字，点出核心主张）",
+    "heroTagline": "品牌登场极简核心主张（8~12字）",
+    "heroSubtitle": "三大核心产品事实（用 × 分隔）",
+    "feature1Label": "01 / 核心能力一（6字内）",
+    "feature1Title1": "能力一大标题第一行（6~8字）",
+    "feature1Title2": "能力一大标题第二行（6~8字）",
+    "calloutTitle": "产品细节主标（6~8字）",
+    "calloutSub": "细节事实说明（10~14字）",
+    "feature2Label": "02 / 核心能力二（6字内）",
+    "feature2Title1": "能力二大标题第一行（6~8字）",
+    "feature2Title2": "能力二大标题第二行（6~8字）",
+    "hudBadge": "圆环内4字指标标签",
+    "hudMetric": "核心量化指标（如：100%溯源 或 90秒 或 T-14天）",
     "hudCaption": "指标下方简短说明（12~18字）",
-    "bentoTitle": "Bento参数墙顶部标题（8~12字）",
+    "bentoTitle": "核心规格墙标题（8~12字）",
     "specs": [
-      { "big": "硬核数字/关键词1（4~6字）", "unit": "简短定位（4~6字）", "title": "优势标题（10~14字）", "sub": "用户场景收益（16~22字）" },
-      { "big": "硬核数字/关键词2", "unit": "简短定位", "title": "优势标题", "sub": "用户场景收益" },
-      { "big": "硬核数字/关键词3", "unit": "简短定位", "title": "优势标题", "sub": "用户场景收益" }
+      { "big": "硬核指标1（4~6字）", "unit": "简短定位（4~6字）", "title": "优势标题（10~14字）", "sub": "具体场景收益（16~22字）" },
+      { "big": "硬核指标2", "unit": "简短定位", "title": "优势标题", "sub": "具体场景收益" },
+      { "big": "硬核指标3", "unit": "简短定位", "title": "优势标题", "sub": "具体场景收益" }
     ],
-    "closingSlogan": "收尾极简金句（7~11字）",
-    "ctaPill": "行动引导胶囊文案（10~14字）",
+    "closingSlogan": "品牌收尾金句（7~11字）",
+    "ctaPill": "官方行动引导胶囊（10~14字）",
     "voiceCues": [
-      "镜头1简短有力旁白（12~18字）",
+      "镜头1克制旁白（12~18字）",
       "镜头2产品登场旁白（12~18字）",
-      "镜头3卖点一旁白（12~18字）",
-      "镜头4卖点二旁白（12~18字）",
-      "镜头5硬核参数墙旁白（12~18字）",
-      "镜头6品牌收尾金句旁白（10~14字）"
+      "镜头3能力一旁白（12~18字）",
+      "镜头4能力二旁白（12~18字）",
+      "镜头5核心规格旁白（12~18字）",
+      "镜头6品牌收尾旁白（10~14字）"
     ]
   }
 }
 
-注意：抖音 scenes 数组请输出 5~6 个连贯分镜，完整覆盖开头钩子 → 痛点放大 → 产品演示/核心卖点 → 对比证言 → 行动引导（CTA）。`;
+注意：短视频 scenes 数组输出 5 个连贯镜头（现实节点切入 → 真实问题呈现 → 产品界面/实景演示 → 核心标准对比 → 官方落版引导）。`;
 
     const { data: assets, inputTokens, outputTokens, attempts } = await callGeminiJson({
       apiKey,
       model,
       parts: [{ text: promptText }],
-      temperature: 0.8,
-      validator: (raw) => validateAndNormalizeAssets(raw, { needXhs, needDouyin }),
+      temperature: 0.7,
+      validator: (raw) => validateAndNormalizeAssets(raw, { needWebsite, needXhs, needDouyin }),
     });
 
     res.json({

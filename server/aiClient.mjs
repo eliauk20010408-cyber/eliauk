@@ -113,36 +113,43 @@ export function validateAndNormalizeInsight(raw) {
 }
 
 /**
- * 校验「第二步：多平台物料」JSON 结构
+ * 校验「第二步：多平台官方宣传物料」JSON 结构
  */
-export function validateAndNormalizeAssets(raw, { needXhs, needDouyin }) {
+export function validateAndNormalizeAssets(raw, { needWebsite = true, needXhs, needDouyin }) {
   if (!raw || typeof raw !== 'object') {
     throw new SchemaValidationError('物料结果不是合法对象');
+  }
+
+  if (needWebsite && raw.websiteArticle) {
+    const art = raw.websiteArticle;
+    if (!String(art.title || '').trim() || !Array.isArray(art.sections) || art.sections.length === 0) {
+      throw new SchemaValidationError('官网/公众号官方稿件缺少必填字段（title 或 sections）');
+    }
   }
 
   if (needXhs) {
     const xhs = raw.xiaohongshu;
     if (!xhs || !Array.isArray(xhs.titles) || xhs.titles.length === 0 || !String(xhs.body || '').trim()) {
-      throw new SchemaValidationError('小红书物料缺少必填字段（titles 或 body）');
+      throw new SchemaValidationError('官方图文物料缺少必填字段（titles 或 body）');
     }
     if (!Array.isArray(xhs.slides) || xhs.slides.length === 0) {
-      throw new SchemaValidationError('小红书物料缺少图文卡片 slides');
+      throw new SchemaValidationError('官方图文画报缺少 slides 页面');
     }
   }
 
   if (needDouyin) {
     const dy = raw.douyin;
     if (!dy || !Array.isArray(dy.hooks) || dy.hooks.length === 0 || !String(dy.fullVoiceover || '').trim()) {
-      throw new SchemaValidationError('抖音物料缺少必填字段（hooks 或 fullVoiceover）');
+      throw new SchemaValidationError('官方短视频物料缺少必填字段（hooks 或 fullVoiceover）');
     }
     if (!Array.isArray(dy.scenes) || dy.scenes.length === 0) {
-      throw new SchemaValidationError('抖音物料缺少分镜脚本 scenes');
+      throw new SchemaValidationError('官方短视频缺少分镜脚本 scenes');
     }
   }
 
   return {
     ...raw,
-    strategyNote: String(raw.strategyNote || '已围绕核心卖点生成可直接发布的图文与短视频物料。'),
+    strategyNote: String(raw.strategyNote || '已结合现实时间节点，生成可直接发布于品牌官网与官方账号的宣传物料。'),
   };
 }
 

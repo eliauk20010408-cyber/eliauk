@@ -4,13 +4,44 @@
   body {
     font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
       "Microsoft YaHei", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
-    background-color: #f7f8fa;
-    color: #09090b;
+    background-color: #f8f9fb;
+    color: #0a0a0c;
     -webkit-font-smoothing: antialiased;
   }
 }
 
-/* 极简冷灰细滚动条 */
+/* 极克制的高级微点阵 + 顶部柔光画布，彻底告别纯白 Word 文档平板感 */
+.studio-canvas {
+  background-color: #f8f9fb;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(37, 99, 235, 0.055), transparent 65%),
+    radial-gradient(rgba(15, 23, 42, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px;
+}
+
+/* Apple / Stripe 级双层柔和悬浮阴影 */
+.command-box {
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 12px 32px -8px rgba(15, 23, 42, 0.07),
+    0 0 0 1px rgba(15, 23, 42, 0.07);
+}
+
+.command-box:focus-within {
+  box-shadow:
+    0 2px 6px rgba(15, 23, 42, 0.05),
+    0 18px 40px -10px rgba(15, 23, 42, 0.1),
+    0 0 0 1.5px rgba(10, 10, 12, 0.85);
+}
+
+.studio-surface {
+  background: #ffffff;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.03),
+    0 0 0 1px rgba(15, 23, 42, 0.065);
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;

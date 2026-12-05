@@ -2,13 +2,10 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   Settings,
   AlertCircle,
-  ChevronRight,
   Calendar,
   FileText,
-  Radio,
   Layers,
   BookOpen,
-  ExternalLink,
 } from 'lucide-react';
 import {
   AppSettings,
@@ -54,15 +51,13 @@ export function App() {
 
   const [events, setEvents] = useState<RealWorldEvent[]>(FALLBACK_EVENTS);
   const [todayText, setTodayText] = useState<string>(() =>
-    new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
+    new Date().toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' })
   );
 
   const [settings, setSettings] = useState<AppSettings>(() => {
     try {
       const saved = localStorage.getItem(SETTINGS_STORAGE_KEY);
-      if (saved) {
-        return { ...DEFAULT_SETTINGS, ...JSON.parse(saved) };
-      }
+      if (saved) return { ...DEFAULT_SETTINGS, ...JSON.parse(saved) };
     } catch {
       // ignore
     }
@@ -93,7 +88,7 @@ export function App() {
   }, [settings]);
 
   const fetchRealWorldEvents = useCallback((queryText: string) => {
-    const params = new URLSearchParams({ limit: '6' });
+    const params = new URLSearchParams({ limit: '5' });
     if (queryText.trim()) params.set('q', queryText.slice(0, 300));
     fetch(`/api/events?${params.toString()}`)
       .then((r) => r.json())
@@ -109,7 +104,7 @@ export function App() {
         }
       })
       .catch(() => {
-        // 离线时保留内置节点回退
+        // ignore
       });
   }, []);
 
@@ -140,7 +135,6 @@ export function App() {
 
   const usingRealApi = !settings.demoMode && (Boolean(settings.apiKey.trim()) || hasServerApiKey);
 
-  // 第一步：策划 5 个结合现实节点的官方选题
   const handleAnalyze = async () => {
     setErrorMsg(null);
     setAnalyzing(true);
@@ -148,16 +142,10 @@ export function App() {
 
     try {
       if (!usingRealApi) {
-        await new Promise((r) => setTimeout(r, 550));
+        await new Promise((r) => setTimeout(r, 480));
         const demo = buildDemoInsight(input);
         setInsight(demo);
-        setLastUsage({
-          inputTokens: 0,
-          outputTokens: 0,
-          estimatedCostRmb: 0,
-          model: '演示模式',
-          isDemo: true,
-        });
+        setLastUsage({ inputTokens: 0, outputTokens: 0, estimatedCostRmb: 0, model: '演示模式', isDemo: true });
         setStep(2);
         window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
@@ -182,9 +170,7 @@ export function App() {
       });
 
       const data = await resp.json();
-      if (!resp.ok) {
-        throw new Error(data?.error || '分析失败，请稍后重试');
-      }
+      if (!resp.ok) throw new Error(data?.error || '分析失败，请稍后重试');
 
       const rawInsight: ProductInsight = data.insight;
       rawInsight.angles = (rawInsight.angles || []).map((a, idx) => ({
@@ -201,13 +187,12 @@ export function App() {
       setStep(2);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : '策划选题过程发生错误');
+      setErrorMsg(err instanceof Error ? err.message : '策划选题发生错误');
     } finally {
       setAnalyzing(false);
     }
   };
 
-  // 第二步：生成官方发布物料包
   const handleGenerateAssets = async () => {
     if (!insight) return;
     const selectedAngles = insight.angles.filter((a) => a.selected);
@@ -218,16 +203,10 @@ export function App() {
 
     try {
       if (!usingRealApi) {
-        await new Promise((r) => setTimeout(r, 650));
+        await new Promise((r) => setTimeout(r, 560));
         const demoAssets = buildDemoAssets(input, selectedAngles, platforms);
         setAssets(demoAssets);
-        setLastUsage({
-          inputTokens: 0,
-          outputTokens: 0,
-          estimatedCostRmb: 0,
-          model: '演示模式',
-          isDemo: true,
-        });
+        setLastUsage({ inputTokens: 0, outputTokens: 0, estimatedCostRmb: 0, model: '演示模式', isDemo: true });
         setStep(3);
         window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
@@ -255,9 +234,7 @@ export function App() {
       });
 
       const data = await resp.json();
-      if (!resp.ok) {
-        throw new Error(data?.error || '生成官方物料失败，请重试');
-      }
+      if (!resp.ok) throw new Error(data?.error || '生成官方物料失败');
 
       setAssets(data.assets);
       if (data.usage) {
@@ -267,16 +244,15 @@ export function App() {
       setStep(3);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : '官方物料生成失败');
+      setErrorMsg(err instanceof Error ? err.message : '物料生成失败');
     } finally {
       setGenerating(false);
     }
   };
 
-  // 可选：AI 商业编辑风封面配图
   const handleGenerateAiImage = async (prompt: string) => {
     if (!usingRealApi) {
-      setErrorMsg('当前处于「演示模式」。请点击右上角「API 设置」填入 Gemini API Key 并关闭演示模式，即可实时生成商业配图。');
+      setErrorMsg('演示模式下暂不调用生图模型，请在右上角「设置」中配置 Gemini API Key。');
       setSettingsOpen(true);
       return;
     }
@@ -298,9 +274,7 @@ export function App() {
         }),
       });
       const data = await resp.json();
-      if (!resp.ok) {
-        throw new Error(data?.error || 'AI 配图生成失败');
-      }
+      if (!resp.ok) throw new Error(data?.error || 'AI 配图生成失败');
       setAiGeneratedImage(data.imageDataUrl);
       if (data.usage?.estimatedCostRmb) {
         setSessionCostRmb((c) => Number((c + data.usage.estimatedCostRmb).toFixed(4)));
@@ -312,222 +286,168 @@ export function App() {
     }
   };
 
-  const stepsMeta = [
-    { num: 1 as const, label: '01 现实节点与产品', enabled: true },
-    { num: 2 as const, label: '02 官方选题', enabled: Boolean(insight) },
-    { num: 3 as const, label: '03 官方发布包', enabled: Boolean(assets) },
-  ];
-
   const displayHost = (input.websiteUrl || '未绑定官网').replace(/^https?:\/\//, '').replace(/\/$/, '');
 
   return (
-    <div className="min-h-screen bg-[#F7F8FA] text-[#09090B] lg:flex">
-      {/* ================= 方案 B 左侧极简 SaaS 导航栏 ================= */}
-      <aside className="hidden w-[236px] shrink-0 flex-col justify-between border-r border-[#E6E8EC] bg-white px-3.5 py-4 lg:sticky lg:top-0 lg:flex lg:h-screen">
+    <div className="studio-canvas min-h-screen text-[#0A0A0C] lg:flex">
+      {/* 极简安静侧边栏（210px，极少文字） */}
+      <aside className="hidden w-[210px] shrink-0 flex-col justify-between border-r border-black/[0.06] bg-white/85 px-3 py-4 backdrop-blur-md lg:sticky lg:top-0 lg:flex lg:h-screen">
         <div>
-          {/* 品牌标识 */}
-          <div className="flex items-center gap-2.5 border-b border-[#F0F1F4] px-2 pb-4">
-            <div className="flex h-6 w-6 items-center justify-center rounded-md bg-[#09090B] text-xs font-extrabold text-white">
+          <div className="flex items-center gap-2.5 px-2 pb-5">
+            <div className="flex h-6 w-6 items-center justify-center rounded-md bg-[#0A0A0C] text-[11px] font-black text-white">
               F
             </div>
-            <div>
-              <div className="text-[13px] font-bold tracking-tight text-[#09090B]">推流官 FlowPilot</div>
-              <div className="font-mono text-[10px] text-[#71717A]">OFFICIAL STUDIO</div>
-            </div>
+            <span className="text-[13px] font-bold tracking-tight text-[#0A0A0C]">推流官</span>
+            <span className="ml-auto font-mono text-[10px] text-[#A1A1AA]">v1.0</span>
           </div>
 
-          {/* 工作台菜单 */}
-          <div className="mt-4">
-            <div className="px-2 pb-1.5 text-[11px] font-semibold text-[#8C8F96]">工作台</div>
-            <div className="space-y-0.5">
-              <button
-                type="button"
-                onClick={() => setStep(1)}
-                className={`flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-xs transition ${
-                  step === 1
-                    ? 'bg-[#F1F2F5] font-semibold text-[#09090B]'
-                    : 'text-[#52525B] hover:bg-[#F7F8FA] hover:text-[#09090B]'
-                }`}
-              >
-                <span className="flex items-center gap-2">
-                  <Calendar className="h-3.5 w-3.5" />
-                  节点宣发编辑部
-                </span>
-                <span className="rounded-full bg-[#E8EFFD] px-1.5 py-0.5 font-mono text-[9px] font-semibold text-[#1D4ED8]">
-                  LIVE
-                </span>
-              </button>
+          <nav className="space-y-1">
+            <button
+              type="button"
+              onClick={() => setStep(1)}
+              className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs transition ${
+                step === 1
+                  ? 'bg-black/[0.055] font-semibold text-[#0A0A0C]'
+                  : 'text-[#64748B] hover:bg-black/[0.03] hover:text-[#0A0A0C]'
+              }`}
+            >
+              <Calendar className="h-3.5 w-3.5" />
+              <span>节点工作台</span>
+            </button>
 
-              <button
-                type="button"
-                disabled={!insight}
-                onClick={() => insight && setStep(2)}
-                className={`flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-xs transition ${
-                  step === 2
-                    ? 'bg-[#F1F2F5] font-semibold text-[#09090B]'
-                    : insight
-                      ? 'text-[#52525B] hover:bg-[#F7F8FA] hover:text-[#09090B]'
-                      : 'cursor-not-allowed text-[#A1A1AA]'
-                }`}
-              >
-                <span className="flex items-center gap-2">
-                  <Layers className="h-3.5 w-3.5" />
-                  官方选题池
-                </span>
-                {insight && <span className="font-mono text-[10px] text-[#71717A]">{insight.angles.length}</span>}
-              </button>
+            <button
+              type="button"
+              disabled={!insight}
+              onClick={() => insight && setStep(2)}
+              className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs transition ${
+                step === 2
+                  ? 'bg-black/[0.055] font-semibold text-[#0A0A0C]'
+                  : insight
+                    ? 'text-[#64748B] hover:bg-black/[0.03] hover:text-[#0A0A0C]'
+                    : 'cursor-not-allowed text-[#CBD5E1]'
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <Layers className="h-3.5 w-3.5" />
+                <span>官方选题</span>
+              </span>
+              {insight && <span className="font-mono text-[10px] text-[#94A3B8]">{insight.angles.length}</span>}
+            </button>
 
-              <button
-                type="button"
-                disabled={!assets}
-                onClick={() => assets && setStep(3)}
-                className={`flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-xs transition ${
-                  step === 3
-                    ? 'bg-[#F1F2F5] font-semibold text-[#09090B]'
-                    : assets
-                      ? 'text-[#52525B] hover:bg-[#F7F8FA] hover:text-[#09090B]'
-                      : 'cursor-not-allowed text-[#A1A1AA]'
-                }`}
-              >
-                <span className="flex items-center gap-2">
-                  <FileText className="h-3.5 w-3.5" />
-                  官方发布成稿
-                </span>
-                {assets && <span className="font-mono text-[10px] text-emerald-600">就绪</span>}
-              </button>
-            </div>
-          </div>
+            <button
+              type="button"
+              disabled={!assets}
+              onClick={() => assets && setStep(3)}
+              className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs transition ${
+                step === 3
+                  ? 'bg-black/[0.055] font-semibold text-[#0A0A0C]'
+                  : assets
+                    ? 'text-[#64748B] hover:bg-black/[0.03] hover:text-[#0A0A0C]'
+                    : 'cursor-not-allowed text-[#CBD5E1]'
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <FileText className="h-3.5 w-3.5" />
+                <span>发布预览</span>
+              </span>
+              {assets && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />}
+            </button>
+          </nav>
 
-          {/* 托管中的品牌卡（预留 Day 5 多品牌档案库） */}
-          <div className="mt-5">
-            <div className="px-2 pb-1.5 text-[11px] font-semibold text-[#8C8F96]">当前托管品牌</div>
-            <div className="rounded-lg border border-[#E6E8EC] bg-[#FAFAFB] p-2.5">
-              <div className="flex items-center justify-between text-xs font-semibold text-[#09090B]">
-                <span className="flex items-center gap-1.5 truncate">
-                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600" />
-                  {input.productName || '未命名品牌'}
-                </span>
-                <span className="shrink-0 font-mono text-[10px] text-[#71717A]">官方号</span>
+          {/* 极简当前品牌铭牌 */}
+          <div className="mt-7 px-2">
+            <div className="mb-2 font-mono text-[10px] tracking-wider text-[#94A3B8]">BRAND</div>
+            <div className="rounded-lg border border-black/[0.06] bg-[#F8F9FB] px-2.5 py-2">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#0A0A0C]">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                <span className="truncate">{input.productName || '未命名'}</span>
               </div>
-              <div className="mt-1 truncate font-mono text-[11px] text-[#71717A]">{displayHost}</div>
-              {input.realWorldEvent && (
-                <div className="mt-2 border-t border-[#EFF0F3] pt-1.5 text-[10px] text-[#1D4ED8]">
-                  节点：{input.realWorldEvent.shortLabel}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* 后续自动化模块占位（Day 5~7 接入） */}
-          <div className="mt-5">
-            <div className="px-2 pb-1.5 text-[11px] font-semibold text-[#8C8F96]">自动化日程（开发中）</div>
-            <div className="space-y-1 px-2 text-[11px] text-[#A1A1AA]">
-              <div className="flex items-center justify-between py-1">
-                <span className="flex items-center gap-1.5">
-                  <Radio className="h-3 w-3" />
-                  每日官网变更监控
-                </span>
-                <span className="font-mono text-[9px]">Day 7</span>
-              </div>
-              <div className="flex items-center justify-between py-1">
-                <span>企微 / 邮件定时推送</span>
-                <span className="font-mono text-[9px]">Day 7</span>
-              </div>
+              <div className="mt-0.5 truncate font-mono text-[10px] text-[#64748B]">{displayHost}</div>
             </div>
           </div>
         </div>
 
-        {/* 左侧底部状态与课程入口 */}
-        <div className="space-y-2 border-t border-[#EFF0F3] pt-3 text-[11px]">
+        <div className="space-y-1 border-t border-black/[0.06] pt-3">
           <a
             href="/course.html"
             target="_blank"
             rel="noreferrer"
-            className="flex items-center justify-between rounded-md px-2 py-1.5 text-[#52525B] transition hover:bg-[#F4F5F7] hover:text-[#09090B]"
+            className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[11px] text-[#64748B] transition hover:bg-black/[0.03] hover:text-[#0A0A0C]"
           >
-            <span className="flex items-center gap-1.5">
-              <BookOpen className="h-3.5 w-3.5" />
-              10 天商用实战课程
-            </span>
-            <ExternalLink className="h-3 w-3 text-[#A1A1AA]" />
+            <BookOpen className="h-3.5 w-3.5" />
+            <span>实战课程</span>
           </a>
-          <div className="px-2 text-[#71717A]">
-            <div>当前模式：{usingRealApi ? '真实 Gemini API' : '免费演示模式'}</div>
-            <div className="mt-0.5 font-mono text-[10px] text-[#09090B]">
-              本次累计消耗：¥{sessionCostRmb.toFixed(4)}
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-[11px] text-[#64748B] transition hover:bg-black/[0.03] hover:text-[#0A0A0C]"
+          >
+            <span className="flex items-center gap-2">
+              <Settings className="h-3.5 w-3.5" />
+              <span>{usingRealApi ? 'Gemini API' : '演示模式'}</span>
+            </span>
+            <span className="font-mono text-[10px]">¥{sessionCostRmb.toFixed(2)}</span>
+          </button>
         </div>
       </aside>
 
-      {/* ================= 右侧主区域 ================= */}
+      {/* 右侧极简画布主区 */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* 顶部极简面包屑栏 */}
-        <header className="sticky top-0 z-40 flex h-[52px] items-center justify-between gap-3 border-b border-[#E6E8EC] bg-white px-4 sm:px-7">
-          <div className="flex min-w-0 items-center gap-2 text-xs">
-            <div className="flex h-6 w-6 items-center justify-center rounded-md bg-[#09090B] text-[11px] font-extrabold text-white lg:hidden">
+        {/* 隐形级极轻顶部条 */}
+        <header className="sticky top-0 z-30 flex h-12 items-center justify-between px-5 sm:px-8">
+          <div className="flex items-center gap-2">
+            <div className="flex h-6 w-6 items-center justify-center rounded-md bg-[#0A0A0C] text-[11px] font-black text-white lg:hidden">
               F
             </div>
-            <span className="hidden truncate text-[#71717A] sm:inline">
-              {input.productName || '品牌工作台'}
-            </span>
-            <ChevronRight className="hidden h-3.5 w-3.5 text-[#D4D4D8] sm:inline" />
-            <strong className="truncate font-semibold text-[#09090B]">
-              {step === 1 ? '节点宣发编辑部' : step === 2 ? '官方选题策划' : '官方发布成稿'}
-            </strong>
+            <span className="font-mono text-[11px] text-[#64748B]">{todayText}</span>
+            {input.realWorldEvent && (
+              <span className="rounded-full bg-white/90 px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#2563EB] shadow-2xs ring-1 ring-black/[0.06]">
+                {input.realWorldEvent.shortLabel} · {input.realWorldEvent.timingBadge}
+              </span>
+            )}
           </div>
 
-          {/* 中间三步紧凑切换 */}
-          <nav className="hidden items-center gap-1 rounded-lg bg-[#F4F5F7] p-0.5 md:flex">
-            {stepsMeta.map((s) => {
-              const isCurrent = step === s.num;
-              return (
-                <button
-                  key={s.num}
-                  type="button"
-                  disabled={!s.enabled}
-                  onClick={() => s.enabled && setStep(s.num)}
-                  className={`whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
-                    isCurrent
-                      ? 'bg-white text-[#09090B] shadow-2xs'
-                      : s.enabled
-                        ? 'text-[#52525B] hover:text-[#09090B]'
-                        : 'cursor-not-allowed text-[#A1A1AA]'
-                  }`}
-                >
-                  {s.label}
-                </button>
-              );
-            })}
-          </nav>
-
-          {/* 右侧：费用与设置 */}
           <div className="flex items-center gap-2">
-            <span className="hidden rounded-md border border-[#E4E4E7] bg-[#FAFAFB] px-2.5 py-1 font-mono text-[11px] text-[#3F3F46] sm:inline-block">
-              {usingRealApi ? `¥${sessionCostRmb.toFixed(4)}` : 'DEMO · ¥0.00'}
-            </span>
+            {/* 极简圆点步骤指示器 */}
+            <div className="hidden items-center gap-1.5 rounded-full bg-white/80 px-3 py-1 ring-1 ring-black/[0.06] sm:flex">
+              {[1, 2, 3].map((n) => {
+                const enabled = n === 1 || (n === 2 && Boolean(insight)) || (n === 3 && Boolean(assets));
+                return (
+                  <button
+                    key={n}
+                    type="button"
+                    disabled={!enabled}
+                    onClick={() => enabled && setStep(n as 1 | 2 | 3)}
+                    className={`h-1.5 rounded-full transition-all ${
+                      step === n
+                        ? 'w-5 bg-[#0A0A0C]'
+                        : enabled
+                          ? 'w-1.5 bg-[#94A3B8] hover:bg-[#0A0A0C]'
+                          : 'w-1.5 bg-[#E2E8F0]'
+                    }`}
+                    title={`Step ${n}`}
+                  />
+                );
+              })}
+            </div>
+
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#D4D4D8] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#09090B] transition hover:bg-[#F4F5F7]"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-xs font-medium text-[#334155] shadow-2xs ring-1 ring-black/[0.07] transition hover:text-[#0A0A0C]"
             >
               <Settings className="h-3.5 w-3.5" />
-              <span>API 设置</span>
+              <span className="hidden sm:inline">{usingRealApi ? 'API 已连接' : '演示模式'}</span>
             </button>
           </div>
         </header>
 
-        {/* 主内容容器 */}
-        <main className="mx-auto w-full max-w-[1160px] flex-1 px-4 py-6 sm:px-7">
+        <main className="mx-auto flex w-full max-w-[1080px] flex-1 flex-col px-5 pb-12 sm:px-8">
           {errorMsg && (
-            <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50/80 p-3.5 text-xs text-red-800">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-              <div className="flex-1 leading-relaxed">{errorMsg}</div>
-              <button
-                type="button"
-                onClick={() => setErrorMsg(null)}
-                className="font-semibold text-red-700 hover:underline"
-              >
+            <div className="mx-auto mb-5 flex w-full max-w-2xl items-center gap-2.5 rounded-xl border border-red-200 bg-white px-4 py-2.5 text-xs text-red-700 shadow-xs">
+              <AlertCircle className="h-4 w-4 shrink-0 text-red-500" />
+              <span className="flex-1">{errorMsg}</span>
+              <button type="button" onClick={() => setErrorMsg(null)} className="font-semibold hover:underline">
                 关闭
               </button>
             </div>

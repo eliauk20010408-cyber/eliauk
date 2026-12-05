@@ -9,6 +9,7 @@ create extension if not exists "pgcrypto";
 create table if not exists public.profiles (
   id uuid primary key default gen_random_uuid(),
   email text unique,
+  password_hash text not null default '',
   display_name text not null default '品牌主理人',
   plan_tier text not null default 'free_trial' check (plan_tier in ('free_trial', 'personal', 'agency')),
   max_brands integer not null default 1,

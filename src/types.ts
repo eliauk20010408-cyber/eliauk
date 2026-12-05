@@ -218,6 +218,24 @@ export interface BrandMonitor {
   recent_angle_count_14d?: number;
 }
 
+export interface AuthUser {
+  id: string;
+  email: string;
+  display_name: string;
+  plan_tier: 'free_trial' | 'personal' | 'agency';
+  max_brands: number;
+  plan_expires_at: string;
+}
+
+export interface SubscriptionStatus {
+  active: boolean;
+  daysLeft: number;
+  planTier: string;
+  planLabel: string;
+  maxBrands: number;
+  expiresAt: string;
+}
+
 export interface DailyPushRecord {
   id: string;
   brand_id: string | null;

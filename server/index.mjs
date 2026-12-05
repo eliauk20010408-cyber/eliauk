@@ -16,7 +16,12 @@ import {
   SchemaValidationError,
 } from './aiClient.mjs';
 import {
+  DEFAULT_USER_ID,
   getStorageMode,
+  sanitizeProfile,
+  findProfileByEmail,
+  findProfileById,
+  createProfileAccount,
   listBrands,
   createBrand,
   updateBrand,
@@ -27,6 +32,15 @@ import {
   deletePushRecord,
   recordUsageLog,
 } from './store.mjs';
+import {
+  hashPassword,
+  verifyPassword,
+  signAuthToken,
+  verifyAuthToken,
+  extractBearerToken,
+  getSubscriptionStatus,
+} from './auth.mjs';
+import { createRateLimiter } from './rateLimit.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -50,6 +64,46 @@ app.use('/api', (req, res, next) => {
 });
 
 app.use('/generated_videos', express.static(GENERATED_VIDEOS_DIR));
+
+// Day 6 商业防线：滑动窗口限流器 + JWT 身份解析中间件
+const authLimiter = createRateLimiter({ windowMs: 10 * 60_000, maxRequests: 25, name: 'auth' });
+const aiLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 12, name: 'ai' });
+const fetchLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 20, name: 'fetch' });
+
+app.use('/api', async (req, res, next) => {
+  try {
+    const token = extractBearerToken(req);
+    if (!token) {
+      req.authUser = null;
+      req.workspaceUserId = DEFAULT_USER_ID;
+      return next();
+    }
+    const decoded = verifyAuthToken(token);
+    if (!decoded?.sub) {
+      return res.status(401).json({ error: '登录凭证已失效，请重新登录。' });
+    }
+    const profile = await findProfileById(decoded.sub);
+    if (!profile) {
+      return res.status(401).json({ error: '账号不存在或已被移除，请重新登录。' });
+    }
+    req.authUser = sanitizeProfile(profile);
+    req.subscription = getSubscriptionStatus(profile);
+    req.workspaceUserId = profile.id;
+    next();
+  } catch (err) {
+    next(err);
+  }
+});
+
+function requireActiveSubscriptionIfLoggedIn(req, res, next) {
+  if (req.authUser && req.subscription && !req.subscription.active) {
+    return res.status(402).json({
+      error: '您的订阅已到期，请续费或使用兑换码激活套餐后再继续生成。',
+      code: 'SUBSCRIPTION_EXPIRED',
+    });
+  }
+  next();
+}
 
 // 根据不同模型估算单次调用人民币成本（以 1 USD ≈ 7.25 RMB 粗略估算，给用户可控费用参考）
 const MODEL_PRICING_USD_PER_M = {
@@ -107,17 +161,87 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// ================= Day 5 新增：品牌托管档案库 & 每日官方推送历史库 =================
+// ================= Day 6 新增：账号注册 / 登录 / 当前会话与套餐状态 =================
+app.post('/api/auth/register', authLimiter, async (req, res) => {
+  try {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const password = String(req.body?.password || '');
+    const displayName = String(req.body?.displayName || '').trim();
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ error: '请输入有效的邮箱地址' });
+    }
+    if (password.length < 6 || password.length > 72) {
+      return res.status(400).json({ error: '密码长度需在 6～72 位之间' });
+    }
+
+    const exists = await findProfileByEmail(email);
+    if (exists) {
+      return res.status(409).json({ error: '该邮箱已注册，请直接登录' });
+    }
+
+    const profile = await createProfileAccount({
+      email,
+      passwordHash: hashPassword(password),
+      displayName,
+    });
+    const token = signAuthToken({ sub: profile.id, email: profile.email });
+    res.status(201).json({
+      token,
+      user: sanitizeProfile(profile),
+      subscription: getSubscriptionStatus(profile),
+    });
+  } catch (err) {
+    res.status(500).json({ error: `注册失败：${err?.message || String(err)}` });
+  }
+});
+
+app.post('/api/auth/login', authLimiter, async (req, res) => {
+  try {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const password = String(req.body?.password || '');
+    if (!email || !password) {
+      return res.status(400).json({ error: '请输入邮箱与密码' });
+    }
+
+    const profile = await findProfileByEmail(email);
+    if (!profile || !verifyPassword(password, profile.password_hash)) {
+      return res.status(401).json({ error: '邮箱或密码不正确' });
+    }
+
+    const token = signAuthToken({ sub: profile.id, email: profile.email });
+    res.json({
+      token,
+      user: sanitizeProfile(profile),
+      subscription: getSubscriptionStatus(profile),
+    });
+  } catch (err) {
+    res.status(500).json({ error: `登录失败：${err?.message || String(err)}` });
+  }
+});
+
+app.get('/api/auth/me', (req, res) => {
+  if (!req.authUser) {
+    return res.json({ authenticated: false, user: null, subscription: null });
+  }
+  res.json({
+    authenticated: true,
+    user: req.authUser,
+    subscription: req.subscription,
+  });
+});
+
+// ================= Day 5 新增：品牌托管档案库 & 每日官方推送历史库（Day 6 已接入多租户隔离与配额限制） =================
 app.get('/api/brands', async (req, res) => {
   try {
-    const brands = await listBrands();
+    const brands = await listBrands(req.workspaceUserId);
     res.json({ brands, storageMode: getStorageMode() });
   } catch (err) {
     res.status(500).json({ error: `读取品牌托管库失败：${err?.message || String(err)}` });
   }
 });
 
-app.post('/api/brands', async (req, res) => {
+app.post('/api/brands', requireActiveSubscriptionIfLoggedIn, async (req, res) => {
   try {
     const body = req.body || {};
     if (!String(body.brand_name || '').trim() || !String(body.product_description || '').trim()) {
@@ -126,7 +250,17 @@ app.post('/api/brands', async (req, res) => {
     if (String(body.webhook_url || '').trim()) {
       await assertSafePublicUrl(body.webhook_url);
     }
-    const brand = await createBrand(body);
+    // 校验套餐可托管品牌数量上限
+    if (req.authUser && req.subscription) {
+      const existing = await listBrands(req.workspaceUserId);
+      if (existing.length >= req.subscription.maxBrands) {
+        return res.status(403).json({
+          error: `当前「${req.subscription.planLabel}」最多托管 ${req.subscription.maxBrands} 个品牌，升级至机构多品牌版（¥199/月）可托管 10 个品牌。`,
+          code: 'BRAND_LIMIT_REACHED',
+        });
+      }
+    }
+    const brand = await createBrand(body, req.workspaceUserId);
     res.status(201).json({ brand });
   } catch (err) {
     const msg = err?.message || String(err);
@@ -134,13 +268,13 @@ app.post('/api/brands', async (req, res) => {
   }
 });
 
-app.patch('/api/brands/:id', async (req, res) => {
+app.patch('/api/brands/:id', requireActiveSubscriptionIfLoggedIn, async (req, res) => {
   try {
     const body = req.body || {};
     if (String(body.webhook_url || '').trim()) {
       await assertSafePublicUrl(body.webhook_url);
     }
-    const brand = await updateBrand(req.params.id, body);
+    const brand = await updateBrand(req.params.id, body, req.workspaceUserId);
     if (!brand) return res.status(404).json({ error: '未找到该托管品牌' });
     res.json({ brand });
   } catch (err) {
@@ -151,7 +285,7 @@ app.patch('/api/brands/:id', async (req, res) => {
 
 app.delete('/api/brands/:id', async (req, res) => {
   try {
-    const ok = await deleteBrand(req.params.id);
+    const ok = await deleteBrand(req.params.id, req.workspaceUserId);
     if (!ok) return res.status(404).json({ error: '未找到该托管品牌' });
     res.json({ ok: true });
   } catch (err) {
@@ -162,7 +296,7 @@ app.delete('/api/brands/:id', async (req, res) => {
 // 获取某品牌近 14 天已发布过的官方选题（用于自动去重）
 app.get('/api/brands/:id/avoid-angles', async (req, res) => {
   try {
-    const angles = await getRecentAvoidAngles(req.params.id, 14);
+    const angles = await getRecentAvoidAngles(req.params.id, 14, req.workspaceUserId);
     res.json({ angles });
   } catch (err) {
     res.status(500).json({ error: `读取去重记忆失败：${err?.message || String(err)}` });
@@ -174,14 +308,14 @@ app.get('/api/pushes', async (req, res) => {
   try {
     const brandId = String(req.query?.brandId || '').trim();
     const limit = Math.min(100, Math.max(1, Number(req.query?.limit || 30)));
-    const pushes = await listPushes({ brandId, limit });
+    const pushes = await listPushes({ brandId, limit, userId: req.workspaceUserId });
     res.json({ pushes, storageMode: getStorageMode() });
   } catch (err) {
     res.status(500).json({ error: `读取官方推送库失败：${err?.message || String(err)}` });
   }
 });
 
-app.post('/api/pushes', async (req, res) => {
+app.post('/api/pushes', requireActiveSubscriptionIfLoggedIn, async (req, res) => {
   try {
     const body = req.body || {};
     if (!body.assets) {
@@ -190,18 +324,24 @@ app.post('/api/pushes', async (req, res) => {
     const audit = auditOfficialContent(body.assets, {
       expectedEventKeyword: String(body.event_title || '').slice(0, 4),
     });
-    const push = await createPushRecord({
-      ...body,
-      audit_score: audit.score,
-    });
-    await recordUsageLog({
-      brand_id: push.brand_id,
-      action: 'archive_push',
-      model: String(body.model || ''),
-      input_tokens: Number(body.input_tokens || 0),
-      output_tokens: Number(body.output_tokens || 0),
-      estimated_cost_rmb: Number(body.estimated_cost_rmb || 0),
-    });
+    const push = await createPushRecord(
+      {
+        ...body,
+        audit_score: audit.score,
+      },
+      req.workspaceUserId
+    );
+    await recordUsageLog(
+      {
+        brand_id: push.brand_id,
+        action: 'archive_push',
+        model: String(body.model || ''),
+        input_tokens: Number(body.input_tokens || 0),
+        output_tokens: Number(body.output_tokens || 0),
+        estimated_cost_rmb: Number(body.estimated_cost_rmb || 0),
+      },
+      req.workspaceUserId
+    );
     res.status(201).json({ push, audit });
   } catch (err) {
     res.status(500).json({ error: `归档官方物料失败：${err?.message || String(err)}` });
@@ -210,7 +350,7 @@ app.post('/api/pushes', async (req, res) => {
 
 app.delete('/api/pushes/:id', async (req, res) => {
   try {
-    const ok = await deletePushRecord(req.params.id);
+    const ok = await deletePushRecord(req.params.id, req.workspaceUserId);
     if (!ok) return res.status(404).json({ error: '未找到该条推送记录' });
     res.json({ ok: true });
   } catch (err) {
@@ -226,8 +366,8 @@ app.get('/api/events', (req, res) => {
   res.json(result);
 });
 
-// Day 3 新增：安全抓取客户官网卖点（内置 SSRF 防护 + 大小/超时熔断 + 内容指纹）
-app.post('/api/fetch-url', async (req, res) => {
+// Day 3 新增：安全抓取客户官网卖点（内置 SSRF 防护 + 大小/超时熔断 + 限流防刷）
+app.post('/api/fetch-url', fetchLimiter, async (req, res) => {
   try {
     const rawUrl = String(req.body?.url || '').trim();
     if (!rawUrl) {
@@ -246,8 +386,8 @@ app.post('/api/fetch-url', async (req, res) => {
   }
 });
 
-// 第一步：产品事实分析 + 结合现实事件挖掘品牌官方传播选题
-app.post('/api/analyze', async (req, res) => {
+// 第一步：产品事实分析 + 结合现实事件挖掘品牌官方传播选题（带限流 + 订阅到期熔断）
+app.post('/api/analyze', aiLimiter, requireActiveSubscriptionIfLoggedIn, async (req, res) => {
   try {
     const {
       productName = '',
@@ -383,8 +523,8 @@ ${
   }
 });
 
-// 第二步：围绕选中的官方选题与现实节点，生成品牌官方可发布物料
-app.post('/api/generate', async (req, res) => {
+// 第二步：围绕选中的官方选题与现实节点，生成品牌官方可发布物料（带限流 + 订阅到期熔断）
+app.post('/api/generate', aiLimiter, requireActiveSubscriptionIfLoggedIn, async (req, res) => {
   try {
     const {
       productName = '',
@@ -619,8 +759,8 @@ ${anglesText}
   }
 });
 
-// 可选增强：调用 Gemini 图像模型生成配图（适合预算均衡模式）
-app.post('/api/generate-image', async (req, res) => {
+// 可选增强：调用 Gemini 图像模型生成配图（带限流 + 订阅到期熔断）
+app.post('/api/generate-image', aiLimiter, requireActiveSubscriptionIfLoggedIn, async (req, res) => {
   try {
     const {
       prompt = '',

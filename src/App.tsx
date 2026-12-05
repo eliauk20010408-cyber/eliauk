@@ -8,9 +8,11 @@ import {
   BookOpen,
   FolderKanban,
   Archive,
+  User,
 } from 'lucide-react';
 import {
   AppSettings,
+  AuthUser,
   BrandMonitor,
   ContentTone,
   DailyPushRecord,
@@ -19,8 +21,10 @@ import {
   ProductInput,
   ProductInsight,
   RealWorldEvent,
+  SubscriptionStatus,
   UsageMetrics,
 } from './types';
+import { apiFetch, getAuthToken, setAuthToken } from './utils/api';
 import {
   FALLBACK_EVENTS,
   SAMPLE_PRODUCTS,
@@ -34,6 +38,7 @@ import { StepAngles } from './components/StepAngles';
 import { StepAssets } from './components/StepAssets';
 import { BrandLibraryView } from './components/BrandLibraryView';
 import { PushHistoryView } from './components/PushHistoryView';
+import { AuthModal } from './components/AuthModal';
 
 const SETTINGS_STORAGE_KEY = 'promo_mvp_settings_v1';
 
@@ -56,6 +61,9 @@ export function App() {
   const [view, setView] = useState<MainView>('studio');
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [subscription, setSubscription] = useState<SubscriptionStatus | null>(null);
   const [hasServerApiKey, setHasServerApiKey] = useState(false);
   const [storageMode, setStorageMode] = useState<string>('local_json');
 
@@ -108,13 +116,15 @@ export function App() {
 
   const loadLibraryData = useCallback(async () => {
     try {
-      const [bResp, pResp] = await Promise.all([fetch('/api/brands'), fetch('/api/pushes?limit=50')]);
+      const [bResp, pResp] = await Promise.all([apiFetch('/api/brands'), apiFetch('/api/pushes?limit=50')]);
       if (bResp.ok) {
         const bData = await bResp.json();
         if (bData?.storageMode) setStorageMode(bData.storageMode);
         if (Array.isArray(bData?.brands)) {
           setBrands(bData.brands);
-          setActiveBrandId((prev) => prev || bData.brands[0]?.id || null);
+          setActiveBrandId((prev) =>
+            bData.brands.some((b: BrandMonitor) => b.id === prev) ? prev : bData.brands[0]?.id || null
+          );
         }
       }
       if (pResp.ok) {
@@ -148,9 +158,29 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    loadLibraryData();
+    // 校验已保存的 JWT 登录态
+    if (getAuthToken()) {
+      apiFetch('/api/auth/me')
+        .then(async (r) => {
+          if (r.status === 401) {
+            setAuthToken('');
+            return null;
+          }
+          return r.json();
+        })
+        .then((data) => {
+          if (data?.authenticated && data.user) {
+            setAuthUser(data.user);
+            setSubscription(data.subscription || null);
+          }
+        })
+        .catch(() => {})
+        .finally(() => loadLibraryData());
+    } else {
+      loadLibraryData();
+    }
     fetchRealWorldEvents(`${DEFAULT_INPUT.productName} ${DEFAULT_INPUT.productDescription}`);
-    fetch('/api/health')
+    apiFetch('/api/health')
       .then((r) => r.json())
       .then((data) => {
         if (data?.storageMode) setStorageMode(data.storageMode);
@@ -195,7 +225,7 @@ export function App() {
           b.id === activeBrandId &&
           (b.brand_name === payload.brand_name || (payload.website_url && b.website_url === payload.website_url))
       );
-      const resp = await fetch(existing ? `/api/brands/${existing.id}` : '/api/brands', {
+      const resp = await apiFetch(existing ? `/api/brands/${existing.id}` : '/api/brands', {
         method: existing ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -214,7 +244,7 @@ export function App() {
   };
 
   const handleCreateBrand = async (payload: Partial<BrandMonitor>) => {
-    const resp = await fetch('/api/brands', {
+    const resp = await apiFetch('/api/brands', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -226,7 +256,7 @@ export function App() {
   };
 
   const handleUpdateBrand = async (id: string, patch: Partial<BrandMonitor>) => {
-    const resp = await fetch(`/api/brands/${id}`, {
+    const resp = await apiFetch(`/api/brands/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),
@@ -237,7 +267,7 @@ export function App() {
   };
 
   const handleDeleteBrand = async (id: string) => {
-    const resp = await fetch(`/api/brands/${id}`, { method: 'DELETE' });
+    const resp = await apiFetch(`/api/brands/${id}`, { method: 'DELETE' });
     if (resp.ok) {
       if (activeBrandId === id) setActiveBrandId(null);
       await loadLibraryData();
@@ -268,7 +298,7 @@ export function App() {
     setErrorMsg(null);
     try {
       const selectedTitles = (insight?.angles || []).filter((a) => a.selected).map((a) => a.hookTitle);
-      const resp = await fetch('/api/pushes', {
+      const resp = await apiFetch('/api/pushes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -320,7 +350,7 @@ export function App() {
   };
 
   const handleDeletePush = async (id: string) => {
-    const resp = await fetch(`/api/pushes/${id}`, { method: 'DELETE' });
+    const resp = await apiFetch(`/api/pushes/${id}`, { method: 'DELETE' });
     if (resp.ok) await loadLibraryData();
   };
 
@@ -335,7 +365,7 @@ export function App() {
       let avoidAngles: string[] = [];
       if (activeBrandId) {
         try {
-          const avResp = await fetch(`/api/brands/${activeBrandId}/avoid-angles`);
+          const avResp = await apiFetch(`/api/brands/${activeBrandId}/avoid-angles`);
           if (avResp.ok) {
             const avData = await avResp.json();
             if (Array.isArray(avData?.angles)) avoidAngles = avData.angles;
@@ -355,7 +385,7 @@ export function App() {
         return;
       }
 
-      const resp = await fetch('/api/analyze', {
+      const resp = await apiFetch('/api/analyze', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -418,7 +448,7 @@ export function App() {
         return;
       }
 
-      const resp = await fetch('/api/generate', {
+      const resp = await apiFetch('/api/generate', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -465,7 +495,7 @@ export function App() {
     setErrorMsg(null);
     setGeneratingImage(true);
     try {
-      const resp = await fetch('/api/generate-image', {
+      const resp = await apiFetch('/api/generate-image', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -736,10 +766,23 @@ export function App() {
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#bfc5d2] bg-white px-3 py-1 text-[12.5px] font-medium text-[#111318] transition hover:bg-[#f4f5f7]"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#e4e6ec] bg-white px-3 py-1 text-[12.5px] text-[#414654] transition hover:border-[#bfc5d2] hover:text-[#111318]"
             >
               <Settings className="h-3.5 w-3.5 text-[#5e6473]" />
-              <span className="hidden sm:inline">{usingRealApi ? 'API 已连接' : '演示模式'}</span>
+              <span className="hidden sm:inline">{usingRealApi ? 'API' : '演示'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAuthModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#bfc5d2] bg-white px-3 py-1 text-[12.5px] font-medium text-[#111318] transition hover:bg-[#f4f5f7]"
+            >
+              <User className="h-3.5 w-3.5 text-[#5e6473]" />
+              <span>
+                {authUser
+                  ? `${authUser.display_name}${subscription ? ` · 剩${subscription.daysLeft}天` : ''}`
+                  : '登录'}
+              </span>
             </button>
           </div>
         </header>
@@ -843,6 +886,23 @@ export function App() {
         settings={settings}
         onChange={setSettings}
         hasServerApiKey={hasServerApiKey}
+      />
+
+      <AuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        user={authUser}
+        subscription={subscription}
+        onAuthenticated={(u, sub) => {
+          setAuthUser(u);
+          setSubscription(sub);
+          loadLibraryData();
+        }}
+        onLogout={() => {
+          setAuthUser(null);
+          setSubscription(null);
+          loadLibraryData();
+        }}
       />
     </div>
   );

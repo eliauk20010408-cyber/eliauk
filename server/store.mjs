@@ -11,11 +11,17 @@ const SUPABASE_URL = (process.env.SUPABASE_URL || '').trim().replace(/\/$/, '');
 const SUPABASE_SERVICE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
 const USE_SUPABASE = Boolean(SUPABASE_URL && SUPABASE_SERVICE_KEY);
 
-// 本地开发默认工作空间用户（Day 6 接入 Supabase Auth 后自动替换为真实 JWT user.id）
-const DEFAULT_USER_ID = '00000000-0000-4000-8000-000000000001';
+// 本地开发默认工作空间用户（未登录本地体验时使用；登录注册后严格按真实账号 ID 多租户隔离）
+export const DEFAULT_USER_ID = '00000000-0000-4000-8000-000000000001';
 
 export function getStorageMode() {
   return USE_SUPABASE ? 'supabase' : 'local_json';
+}
+
+export function sanitizeProfile(profile) {
+  if (!profile) return null;
+  const { password_hash, ...safe } = profile;
+  return safe;
 }
 
 function createInitialLocalDb() {
@@ -101,6 +107,82 @@ async function sbFetch(restPath, { method = 'GET', body, prefer } = {}) {
     throw new Error(`Supabase ${method} ${restPath} 失败 (${resp.status}): ${text}`);
   }
   return text ? JSON.parse(text) : null;
+}
+
+export async function findProfileByEmail(email) {
+  const norm = String(email || '').trim().toLowerCase();
+  if (!norm) return null;
+  if (USE_SUPABASE) {
+    const rows = await sbFetch(`profiles?email=eq.${encodeURIComponent(norm)}&limit=1`);
+    return Array.isArray(rows) ? rows[0] || null : null;
+  }
+  const db = readLocalDb();
+  return db.profiles.find((p) => String(p.email || '').toLowerCase() === norm) || null;
+}
+
+export async function findProfileById(id) {
+  if (!id) return null;
+  if (USE_SUPABASE) {
+    const rows = await sbFetch(`profiles?id=eq.${encodeURIComponent(id)}&limit=1`);
+    return Array.isArray(rows) ? rows[0] || null : null;
+  }
+  const db = readLocalDb();
+  return db.profiles.find((p) => p.id === id) || null;
+}
+
+export async function createProfileAccount({ email, passwordHash, displayName }) {
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const expiresIso = new Date(now.getTime() + 3 * 86_400_000).toISOString(); // 新注册送 3 天体验期
+  const normEmail = String(email).trim().toLowerCase();
+  const row = {
+    id: crypto.randomUUID(),
+    email: normEmail,
+    password_hash: passwordHash,
+    display_name: String(displayName || normEmail.split('@')[0] || '品牌主理人').slice(0, 32),
+    plan_tier: 'free_trial',
+    max_brands: 1,
+    plan_expires_at: expiresIso,
+    created_at: nowIso,
+    updated_at: nowIso,
+  };
+
+  if (USE_SUPABASE) {
+    const res = await sbFetch('profiles', {
+      method: 'POST',
+      body: row,
+      prefer: 'return=representation',
+    });
+    return Array.isArray(res) ? res[0] : row;
+  }
+
+  const db = readLocalDb();
+  db.profiles.push(row);
+  writeLocalDb(db);
+  return row;
+}
+
+export async function updateProfilePlan(userId, { plan_tier, max_brands, plan_expires_at }) {
+  const patch = {
+    plan_tier,
+    max_brands,
+    plan_expires_at,
+    updated_at: new Date().toISOString(),
+  };
+  if (USE_SUPABASE) {
+    const res = await sbFetch(`profiles?id=eq.${encodeURIComponent(userId)}`, {
+      method: 'PATCH',
+      body: patch,
+      prefer: 'return=representation',
+    });
+    return Array.isArray(res) ? res[0] || null : null;
+  }
+  const db = readLocalDb();
+  const idx = db.profiles.findIndex((p) => p.id === userId);
+  if (idx === -1) return null;
+  db.profiles[idx] = { ...db.profiles[idx], ...patch };
+  writeLocalDb(db);
+  return db.profiles[idx];
 }
 
 /**

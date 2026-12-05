@@ -18,6 +18,7 @@ import {
   UploadedImage,
 } from '../types';
 import { SAMPLE_PRODUCTS } from '../data/presets';
+import { apiFetch } from '../utils/api';
 
 interface StepIntakeProps {
   value: ProductInput;
@@ -69,7 +70,7 @@ export const StepIntake: React.FC<StepIntakeProps> = ({
     setFetchedHash(null);
 
     try {
-      const resp = await fetch('/api/fetch-url', {
+      const resp = await apiFetch('/api/fetch-url', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: rawUrl }),

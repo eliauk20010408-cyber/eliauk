@@ -23,7 +23,7 @@ app.use('/api', (req, res, next) => {
     const costMs = Date.now() - startedAt;
     const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
     const icon = res.statusCode >= 500 ? '🔴' : res.statusCode >= 400 ? '🟡' : '🟢';
-    console.log(`${icon} [${time}] ${req.method} /api${req.path} -> ${res.statusCode} (${costMs}ms)`);
+    console.log(`${icon} [${time}] ${req.method} ${req.originalUrl} -> ${res.statusCode} (${costMs}ms)`);
   });
   next();
 });

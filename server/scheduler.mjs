@@ -3,10 +3,8 @@ import { fetchWebsiteSnapshot } from './urlFetcher.mjs';
 import { getUpcomingRealWorldEvents } from './eventCalendar.mjs';
 import { callGeminiJson, validateAndNormalizeAssets, auditOfficialContent } from './aiClient.mjs';
 import { sendWebhookNotification, sendEmailNotification } from './notifier.mjs';
-import { getSubscriptionStatus } from './auth.mjs';
 import {
   listAllActiveBrandsForScheduler,
-  findProfileById,
   getRecentAvoidAngles,
   updateBrand,
   createPushRecord,
@@ -105,18 +103,7 @@ function buildStructuredFallbackAssets(brand, ev, avoidAngles) {
  * 执行单个托管品牌的「自动抓官网 → 匹配今日节点 → 14天去重 → 生成 → 质检 → 归档 → 双通道推送」全流程
  */
 export async function runBrandDailyDispatch(brand, { apiKeyOverride = '', model = '' } = {}) {
-  // 1. 商用铁律：订阅到期熔断校验（绝不给已过期账号空烧后台任务与 API）
-  const owner = await findProfileById(brand.user_id);
-  const sub = getSubscriptionStatus(owner);
-  if (owner && !sub.active) {
-    return {
-      skipped: true,
-      reason: 'SUBSCRIPTION_EXPIRED',
-      message: '所属账号订阅已到期，已自动熔断暂停抓取与推送',
-    };
-  }
-
-  // 2. 自动同步官网最新快照并检测是否发生变化
+  // 1. 自动同步官网最新快照并检测是否发生变化
   let productDescription = brand.product_description;
   let websiteChanged = false;
   let contentHash = brand.last_content_hash || '';

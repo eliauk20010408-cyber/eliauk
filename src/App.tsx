@@ -5,14 +5,11 @@ import {
   Calendar,
   FileText,
   Layers,
-  BookOpen,
   FolderKanban,
   Archive,
-  User,
 } from 'lucide-react';
 import {
   AppSettings,
-  AuthUser,
   BrandMonitor,
   ContentTone,
   DailyPushRecord,
@@ -21,10 +18,9 @@ import {
   ProductInput,
   ProductInsight,
   RealWorldEvent,
-  SubscriptionStatus,
   UsageMetrics,
 } from './types';
-import { apiFetch, getAuthToken, setAuthToken } from './utils/api';
+import { apiFetch } from './utils/api';
 import {
   FALLBACK_EVENTS,
   SAMPLE_PRODUCTS,
@@ -38,7 +34,6 @@ import { StepAngles } from './components/StepAngles';
 import { StepAssets } from './components/StepAssets';
 import { BrandLibraryView } from './components/BrandLibraryView';
 import { PushHistoryView } from './components/PushHistoryView';
-import { AuthModal } from './components/AuthModal';
 
 const SETTINGS_STORAGE_KEY = 'promo_mvp_settings_v1';
 
@@ -61,9 +56,6 @@ export function App() {
   const [view, setView] = useState<MainView>('studio');
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
-  const [subscription, setSubscription] = useState<SubscriptionStatus | null>(null);
   const [hasServerApiKey, setHasServerApiKey] = useState(false);
   const [storageMode, setStorageMode] = useState<string>('local_json');
 
@@ -158,27 +150,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    // 校验已保存的 JWT 登录态
-    if (getAuthToken()) {
-      apiFetch('/api/auth/me')
-        .then(async (r) => {
-          if (r.status === 401) {
-            setAuthToken('');
-            return null;
-          }
-          return r.json();
-        })
-        .then((data) => {
-          if (data?.authenticated && data.user) {
-            setAuthUser(data.user);
-            setSubscription(data.subscription || null);
-          }
-        })
-        .catch(() => {})
-        .finally(() => loadLibraryData());
-    } else {
-      loadLibraryData();
-    }
+    loadLibraryData();
     fetchRealWorldEvents(`${DEFAULT_INPUT.productName} ${DEFAULT_INPUT.productDescription}`);
     apiFetch('/api/health')
       .then((r) => r.json())
@@ -680,15 +652,6 @@ export function App() {
         </div>
 
         <div className="space-y-0.5 border-t border-[#e4e6ec] pt-3">
-          <a
-            href="/course.html"
-            target="_blank"
-            rel="noreferrer"
-            className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[12.5px] text-[#5e6473] transition hover:bg-[#eaecef]/60 hover:text-[#111318]"
-          >
-            <BookOpen className="h-3.5 w-3.5" />
-            <span>实战课程</span>
-          </a>
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
@@ -788,23 +751,10 @@ export function App() {
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#e4e6ec] bg-white px-3 py-1 text-[12.5px] text-[#414654] transition hover:border-[#bfc5d2] hover:text-[#111318]"
-            >
-              <Settings className="h-3.5 w-3.5 text-[#5e6473]" />
-              <span className="hidden sm:inline">{usingRealApi ? 'API' : '演示'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setAuthModalOpen(true)}
               className="inline-flex items-center gap-1.5 rounded-full border border-[#bfc5d2] bg-white px-3 py-1 text-[12.5px] font-medium text-[#111318] transition hover:bg-[#f4f5f7]"
             >
-              <User className="h-3.5 w-3.5 text-[#5e6473]" />
-              <span>
-                {authUser
-                  ? `${authUser.display_name}${subscription ? ` · 剩${subscription.daysLeft}天` : ''}`
-                  : '登录'}
-              </span>
+              <Settings className="h-3.5 w-3.5 text-[#5e6473]" />
+              <span>{usingRealApi ? 'API 已连接' : 'API 设置'}</span>
             </button>
           </div>
         </header>
@@ -909,23 +859,6 @@ export function App() {
         settings={settings}
         onChange={setSettings}
         hasServerApiKey={hasServerApiKey}
-      />
-
-      <AuthModal
-        open={authModalOpen}
-        onClose={() => setAuthModalOpen(false)}
-        user={authUser}
-        subscription={subscription}
-        onAuthenticated={(u, sub) => {
-          setAuthUser(u);
-          setSubscription(sub);
-          loadLibraryData();
-        }}
-        onLogout={() => {
-          setAuthUser(null);
-          setSubscription(null);
-          loadLibraryData();
-        }}
       />
     </div>
   );

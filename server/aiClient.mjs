@@ -93,13 +93,14 @@ export function validateAndNormalizeInsight(raw) {
     const bestPlatforms = rawPlatforms.filter((p) => p === 'xiaohongshu' || p === 'douyin');
     return {
       id: String(item?.id || `angle-${idx + 1}`),
-      category: String(item?.category || `卖点角度 ${idx + 1}`),
-      badge: String(item?.badge || '高转化潜力'),
-      customerVoice: customerVoice || '用户正被相关痛点困扰，急需高效省心的方案。',
+      category: String(item?.category || `原创视角 ${idx + 1}`),
+      creativeFormat: String(item?.creativeFormat || '').trim() || undefined,
+      badge: String(item?.badge || '原创推荐'),
+      customerVoice: customerVoice || '结合当下现实节点切入真实具体场景。',
       hookTitle,
       productSupport: productSupport || productSummary,
-      whyItWorks: String(item?.whyItWorks || '直击用户痛点，降低理解成本，提升点击意愿。'),
-      bestPlatforms: bestPlatforms.length > 0 ? bestPlatforms : ['xiaohongshu', 'douyin'],
+      whyItWorks: String(item?.whyItWorks || '热点细节与商品核心属性自然咬合，具备真实信息价值。'),
+      bestPlatforms: bestPlatforms.length > 0 ? bestPlatforms : ['website', 'xiaohongshu', 'douyin'],
     };
   });
 

@@ -64,6 +64,7 @@ export interface UsageMetrics {
 export interface SellingAngle {
   id: string;
   category: string;
+  creativeFormat?: string; // AI 为该选题量身定制的原创形态，如：实测拆解报告 / 微纪录片 / 数据解剖 / 双屏实验
   badge: string;
   customerVoice: string;
   hookTitle: string;
@@ -87,10 +88,16 @@ export interface WebsiteArticleSection {
 }
 
 export interface WebsiteArticleAsset {
+  formatName?: string; // 动态内容形态名称，如：样本实测报告 / 场景纪实专栏 / 数据解剖专题
   kicker: string;
   title: string;
   subtitle: string;
   eventTieIn: string;
+  highlightBox?: {
+    label: string;
+    value: string;
+    detail: string;
+  };
   sections: WebsiteArticleSection[];
   closingCta: string;
   seoKeywords: string[];
@@ -135,6 +142,7 @@ export interface DouyinScene {
 }
 
 export interface DouyinAsset {
+  shootingStyle?: string; // AI 为本条内容量身定制的拍摄/剪辑手法，如：双屏实测对比 / ASMR 沉浸实拍 / 第一视角屏幕拆解
   hooks: DouyinHook[];
   estimatedSeconds: number;
   fullVoiceover: string;

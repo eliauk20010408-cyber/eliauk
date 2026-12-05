@@ -295,13 +295,34 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
             </div>
           </div>
 
-          {/* 精装文章排版画布（统一 igaoda.cn 衬线大标题 + 零蓝字） */}
+          {/* 精装文章排版画布（支持动态体裁名 + 核心冲击数据/对比亮点卡） */}
           <article className="px-7 py-9 sm:px-14 sm:py-12">
-            <div className="text-[12.5px] font-medium text-[#5e6473]">{article.kicker}</div>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px] font-medium text-[#5e6473]">
+              <span>{article.kicker}</span>
+              {article.formatName && (
+                <span className="rounded-full bg-[#f3f5f8] px-2.5 py-0.5 text-[11.5px] text-[#414654]">
+                  {article.formatName}
+                </span>
+              )}
+            </div>
             <h1 className="font-display mt-3 text-[26px] font-medium leading-[1.35] text-[#111318] sm:text-[30px]">
               {article.title}
             </h1>
             <p className="mt-4 text-[14.5px] leading-[1.7] text-[#5e6473]">{article.subtitle}</p>
+
+            {article.highlightBox && (
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#e4e6ec] bg-[#f8f9fb] px-5 py-4">
+                <div>
+                  <div className="text-[11.5px] text-[#7d8394]">{article.highlightBox.label}</div>
+                  <div className="font-display mt-1 text-[22px] font-medium text-[#111318] tabular-nums">
+                    {article.highlightBox.value}
+                  </div>
+                </div>
+                <p className="max-w-md text-[13px] leading-relaxed text-[#414654]">
+                  {article.highlightBox.detail}
+                </p>
+              </div>
+            )}
 
             <div className="my-7 h-px bg-[#e4e6ec]" />
 
@@ -514,7 +535,16 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
       {/* ================= TAB 3：导演时间轴卡片（告别 Excel 大表） ================= */}
       {activeTab === 'douyin' && dy && (
         <div className="space-y-5">
-          {/* 顶部口播 + 官方置顶双卡 */}
+          {/* 顶部口播 + 官方置顶双卡（含本次原创导演拍法标签） */}
+          {dy.shootingStyle && (
+            <div className="studio-surface flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-[12.5px]">
+              <span className="text-[#5e6473]">
+                本次定制拍法：<strong className="font-medium text-[#111318]">{dy.shootingStyle}</strong>
+              </span>
+              <span className="text-[#7d8394] tabular-nums">全片约 {dy.estimatedSeconds} 秒 · {dy.scenes.length} 镜</span>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             <div className="studio-surface rounded-2xl p-6 lg:col-span-7">
               <div className="flex items-center justify-between">

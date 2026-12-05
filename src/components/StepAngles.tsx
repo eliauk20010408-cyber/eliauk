@@ -208,7 +208,9 @@ export const StepAngles: React.FC<StepAnglesProps> = ({
                   )}
                 </div>
 
-                <p className="mt-3 line-clamp-2 text-[13px] leading-relaxed text-[#5e6473]">{angle.productSupport}</p>
+                <p className="mt-3 line-clamp-2 text-[13px] leading-relaxed text-[#5e6473]">
+                  {angle.creativeFormat ? `形态：${angle.creativeFormat}` : angle.productSupport}
+                </p>
               </div>
           );
         })}

@@ -30,13 +30,23 @@ import {
   recordUsageLog,
 } from './store.mjs';
 import { createRateLimiter } from './rateLimit.mjs';
-import { runBrandDailyDispatch, startDailyPushScheduler } from './scheduler.mjs';
+import { runBrandDailyDispatch, startDailyPushScheduler, cleanupOldVideos } from './scheduler.mjs';
+import { enforceDailyBudget, getBudgetSnapshot, recordBudgetSpend } from './budgetGuard.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = Number(process.env.PORT || 3001);
+app.disable('x-powered-by');
+
+// Day 9 生产安全响应头中间件（防 MIME 嗅探、点击劫持与来源泄漏）
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
 
 app.use(cors());
 app.use(express.json({ limit: '25mb' }));
@@ -110,7 +120,7 @@ function formatFriendlyError(err) {
   return `调用 Gemini 失败：${msg}`;
 }
 
-// 健康检查
+// 健康检查与轻量运维指标
 app.get('/api/health', (req, res) => {
   res.json({
     ok: true,
@@ -118,6 +128,22 @@ app.get('/api/health', (req, res) => {
     hasServerApiKey: Boolean((process.env.GEMINI_API_KEY || '').trim()),
     defaultTextModel: process.env.GEMINI_TEXT_MODEL || 'gemini-4-hydrogen',
     defaultImageModel: process.env.GEMINI_IMAGE_MODEL || 'gemini-3.1-flash-image',
+    uptimeSec: Math.floor(process.uptime()),
+    memoryRssMb: Number((process.memoryUsage().rss / (1024 * 1024)).toFixed(1)),
+    budget: getBudgetSnapshot(),
+  });
+});
+
+// Day 9 运维自检接口（含磁盘视频清理巡检）
+app.get('/api/ops/status', (req, res) => {
+  res.json({
+    ok: true,
+    nodeVersion: process.version,
+    env: process.env.NODE_ENV || 'development',
+    uptimeSec: Math.floor(process.uptime()),
+    memoryRssMb: Number((process.memoryUsage().rss / (1024 * 1024)).toFixed(1)),
+    storageMode: getStorageMode(),
+    budget: getBudgetSnapshot(),
   });
 });
 
@@ -184,7 +210,7 @@ app.get('/api/brands/:id/avoid-angles', async (req, res) => {
 });
 
 // 单品牌「立即执行一次自动抓官网 + 节点去重 + 质检 + 入库 + 双通道推送」
-app.post('/api/brands/:id/dispatch-now', aiLimiter, async (req, res) => {
+app.post('/api/brands/:id/dispatch-now', aiLimiter, enforceDailyBudget, async (req, res) => {
   try {
     const brand = await getBrandById(req.params.id, req.workspaceUserId);
     if (!brand) return res.status(404).json({ error: '未找到该托管品牌' });
@@ -192,6 +218,7 @@ app.post('/api/brands/:id/dispatch-now', aiLimiter, async (req, res) => {
       apiKeyOverride: getApiKey(req),
       model: String(req.body?.model || ''),
     });
+    recordBudgetSpend(result?.usage?.estimatedCostRmb || 0);
     res.json({ result });
   } catch (err) {
     res.status(500).json({ error: `立即推送失败：${err?.message || String(err)}` });
@@ -282,7 +309,7 @@ app.post('/api/fetch-url', fetchLimiter, async (req, res) => {
 });
 
 // 第一步：产品事实分析 + 结合现实事件挖掘品牌官方传播选题
-app.post('/api/analyze', aiLimiter, async (req, res) => {
+app.post('/api/analyze', aiLimiter, enforceDailyBudget, async (req, res) => {
   try {
     const {
       productName = '',
@@ -402,12 +429,15 @@ ${
       validator: validateAndNormalizeInsight,
     });
 
+    const estimatedCostRmb = estimateCostRmb(model, inputTokens, outputTokens);
+    recordBudgetSpend(estimatedCostRmb);
+
     res.json({
       insight,
       usage: {
         inputTokens,
         outputTokens,
-        estimatedCostRmb: estimateCostRmb(model, inputTokens, outputTokens),
+        estimatedCostRmb,
         model,
         attempts,
       },
@@ -419,7 +449,7 @@ ${
 });
 
 // 第二步：围绕选中的官方选题与现实节点，生成品牌官方可发布物料
-app.post('/api/generate', aiLimiter, async (req, res) => {
+app.post('/api/generate', aiLimiter, enforceDailyBudget, async (req, res) => {
   try {
     const {
       productName = '',
@@ -638,12 +668,15 @@ ${anglesText}
       validator: (raw) => validateAndNormalizeAssets(raw, { needWebsite, needXhs, needDouyin }),
     });
 
+    const estimatedCostRmb = estimateCostRmb(model, inputTokens, outputTokens);
+    recordBudgetSpend(estimatedCostRmb);
+
     res.json({
       assets,
       usage: {
         inputTokens,
         outputTokens,
-        estimatedCostRmb: estimateCostRmb(model, inputTokens, outputTokens),
+        estimatedCostRmb,
         model,
         attempts,
       },
@@ -655,7 +688,7 @@ ${anglesText}
 });
 
 // 可选增强：调用 Gemini 图像模型生成配图
-app.post('/api/generate-image', aiLimiter, async (req, res) => {
+app.post('/api/generate-image', aiLimiter, enforceDailyBudget, async (req, res) => {
   try {
     const {
       prompt = '',
@@ -715,6 +748,7 @@ app.post('/api/generate-image', aiLimiter, async (req, res) => {
       });
     }
 
+    recordBudgetSpend(0.22);
     res.json({
       imageDataUrl,
       usage: {
@@ -769,8 +803,27 @@ if (fs.existsSync(distDir)) {
   });
 }
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`✅ 推流官 FlowPilot 后端服务已启动: http://localhost:${PORT}`);
-  startDailyPushScheduler();
-  console.log(`⏰ 每日定时推流调度器已就绪（每小时整点自动巡检已启用的托管品牌）`);
+  const cleaned = cleanupOldVideos();
+  if (cleaned.removedFiles > 0) {
+    console.log(`🧹 启动前清理 ${cleaned.removedFiles} 个过期临时视频（释放 ${cleaned.freedMb} MB）`);
+  }
 });
+
+const schedulers = startDailyPushScheduler();
+console.log(`⏰ 定时调度已就绪（整点自动推流 + 每日 03:30 磁盘清理）`);
+
+// Day 9 优雅停机（容器/进程收到退出信号时安全释放定时器与连接）
+function gracefulShutdown(signal) {
+  console.log(`\n🛑 收到 ${signal} 信号，正在优雅关闭推流官服务...`);
+  schedulers.stop();
+  server.close(() => {
+    console.log('✅ 服务已安全退出');
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(0), 5000).unref();
+}
+
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));

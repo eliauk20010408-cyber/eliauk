@@ -1,8 +1,11 @@
+import fs from 'fs';
+import path from 'path';
 import cron from 'node-cron';
 import { fetchWebsiteSnapshot } from './urlFetcher.mjs';
 import { getUpcomingRealWorldEvents } from './eventCalendar.mjs';
 import { callGeminiJson, validateAndNormalizeAssets, auditOfficialContent } from './aiClient.mjs';
 import { sendWebhookNotification, sendEmailNotification } from './notifier.mjs';
+import { GENERATED_VIDEOS_DIR } from './appleVideoRenderer.mjs';
 import {
   listAllActiveBrandsForScheduler,
   getRecentAvoidAngles,
@@ -248,10 +251,55 @@ export async function runBrandDailyDispatch(brand, { apiKeyOverride = '', model 
 }
 
 /**
- * 启动 node-cron 后台整点定时巡检器（每小时第 0 分执行，命中品牌 push_hour 即自动运行）
+ * Day 9 生产运维：定时清理超过保留时长的临时渲染视频与中间缓存，防止服务器磁盘被撑爆
+ */
+export function cleanupOldVideos(retentionHours = Number(process.env.VIDEO_RETENTION_HOURS || 24)) {
+  const maxAgeMs = Math.max(1, retentionHours) * 3_600_000;
+  const now = Date.now();
+  let removedFiles = 0;
+  let freedBytes = 0;
+
+  const targetDirs = [
+    GENERATED_VIDEOS_DIR,
+    path.join(path.dirname(GENERATED_VIDEOS_DIR), '.video_tmp'),
+  ];
+
+  for (const dir of targetDirs) {
+    if (!fs.existsSync(dir)) continue;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const fullPath = path.join(dir, entry.name);
+      try {
+        const stat = fs.statSync(fullPath);
+        if (now - stat.mtimeMs > maxAgeMs) {
+          if (entry.isDirectory()) {
+            fs.rmSync(fullPath, { recursive: true, force: true });
+            removedFiles += 1;
+          } else {
+            freedBytes += stat.size;
+            fs.unlinkSync(fullPath);
+            removedFiles += 1;
+          }
+        }
+      } catch {
+        // 忽略并发占用文件的清理错误
+      }
+    }
+  }
+
+  return {
+    removedFiles,
+    freedMb: Number((freedBytes / (1024 * 1024)).toFixed(2)),
+    checkedAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * 启动 node-cron 后台双调度器：
+ * 1) 每小时整点巡检开启自动推送的品牌
+ * 2) 每天凌晨 03:30 自动清理超时临时视频文件
  */
 export function startDailyPushScheduler() {
-  const task = cron.schedule('0 * * * *', async () => {
+  const pushTask = cron.schedule('0 * * * *', async () => {
     const currentHour = new Date().getHours();
     try {
       const activeBrands = await listAllActiveBrandsForScheduler(currentHour);
@@ -260,13 +308,9 @@ export function startDailyPushScheduler() {
       for (const brand of activeBrands) {
         try {
           const result = await runBrandDailyDispatch(brand);
-          if (result.skipped) {
-            console.log(`⛔ [熔断跳过] ${brand.brand_name}: ${result.message}`);
-          } else {
-            console.log(
-              `✅ [推送完成] ${brand.brand_name} -> 节点:${result.matchedEvent} | 质检:${result.audit.score}分 | 通道:${result.pushRecord.push_channels.join(',')}`
-            );
-          }
+          console.log(
+            `✅ [推送完成] ${brand.brand_name} -> 节点:${result.matchedEvent} | 质检:${result.audit.score}分 | 通道:${result.pushRecord.push_channels.join(',')}`
+          );
         } catch (err) {
           console.error(`❌ [推送异常] ${brand.brand_name}:`, err?.message || err);
         }
@@ -275,5 +319,18 @@ export function startDailyPushScheduler() {
       console.error('❌ [定时巡检失败]:', err?.message || err);
     }
   });
-  return task;
+
+  const cleanupTask = cron.schedule('30 3 * * *', () => {
+    const res = cleanupOldVideos();
+    if (res.removedFiles > 0) {
+      console.log(`🧹 [磁盘清理] 已清理 ${res.removedFiles} 个过期临时视频，释放 ${res.freedMb} MB`);
+    }
+  });
+
+  return {
+    stop() {
+      pushTask.stop();
+      cleanupTask.stop();
+    },
+  };
 }

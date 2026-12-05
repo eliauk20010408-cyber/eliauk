@@ -1,0 +1,24 @@
+# Render 一键云端部署配置（连接 GitHub 仓库后自动识别）
+services:
+  - type: web
+    name: flowpilot
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TZ
+        value: Asia/Shanghai
+      - key: DAILY_BUDGET_LIMIT_RMB
+        value: "20"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+    disk:
+      name: flowpilot-data
+      mountPath: /app/server/data
+      sizeGB: 1

@@ -851,6 +851,9 @@ export function App() {
             />
           )}
         </main>
+        <footer className="px-5 py-4 text-center text-[11.5px] text-[#7d8394]">
+          AI 辅助生成内容，正式发布前请核对产品事实与数据 · FlowPilot MIT Open Source
+        </footer>
       </div>
 
       <SettingsModal

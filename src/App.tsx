@@ -289,29 +289,29 @@ export function App() {
   const displayHost = (input.websiteUrl || '未绑定官网').replace(/^https?:\/\//, '').replace(/\/$/, '');
 
   return (
-    <div className="studio-canvas min-h-screen text-[#0A0A0C] lg:flex">
-      {/* 极简安静侧边栏（210px，极少文字） */}
-      <aside className="hidden w-[210px] shrink-0 flex-col justify-between border-r border-black/[0.06] bg-white/85 px-3 py-4 backdrop-blur-md lg:sticky lg:top-0 lg:flex lg:h-screen">
+    <div className="studio-canvas min-h-screen text-[#111318] lg:flex">
+      {/* 极简安静侧边栏（对标 igaoda.cn 浅冷灰 #f4f5f7 + 1px #e4e6ec） */}
+      <aside className="hidden w-[212px] shrink-0 flex-col justify-between border-r border-[#e4e6ec] bg-[#f4f5f7] px-3 py-4 lg:sticky lg:top-0 lg:flex lg:h-screen">
         <div>
           <div className="flex items-center gap-2.5 px-2 pb-5">
-            <div className="flex h-6 w-6 items-center justify-center rounded-md bg-[#0A0A0C] text-[11px] font-black text-white">
-              F
+            <div className="flex h-6 w-6 items-center justify-center rounded-md bg-[#111318] text-xs font-semibold text-white">
+              推
             </div>
-            <span className="text-[13px] font-bold tracking-tight text-[#0A0A0C]">推流官</span>
-            <span className="ml-auto font-mono text-[10px] text-[#A1A1AA]">v1.0</span>
+            <span className="text-[14px] font-medium tracking-tight text-[#111318]">推流官</span>
+            <span className="ml-auto text-[11px] text-[#7d8394] tabular-nums">v1.0</span>
           </div>
 
-          <nav className="space-y-1">
+          <nav className="space-y-0.5">
             <button
               type="button"
               onClick={() => setStep(1)}
-              className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs transition ${
+              className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13.5px] transition ${
                 step === 1
-                  ? 'bg-black/[0.055] font-semibold text-[#0A0A0C]'
-                  : 'text-[#64748B] hover:bg-black/[0.03] hover:text-[#0A0A0C]'
+                  ? 'bg-[#eaecef] font-medium text-[#111318]'
+                  : 'text-[#414654] hover:bg-[#eaecef]/60 hover:text-[#111318]'
               }`}
             >
-              <Calendar className="h-3.5 w-3.5" />
+              <Calendar className="h-3.5 w-3.5 text-[#5e6473]" />
               <span>节点工作台</span>
             </button>
 
@@ -319,60 +319,60 @@ export function App() {
               type="button"
               disabled={!insight}
               onClick={() => insight && setStep(2)}
-              className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs transition ${
+              className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-[13.5px] transition ${
                 step === 2
-                  ? 'bg-black/[0.055] font-semibold text-[#0A0A0C]'
+                  ? 'bg-[#eaecef] font-medium text-[#111318]'
                   : insight
-                    ? 'text-[#64748B] hover:bg-black/[0.03] hover:text-[#0A0A0C]'
-                    : 'cursor-not-allowed text-[#CBD5E1]'
+                    ? 'text-[#414654] hover:bg-[#eaecef]/60 hover:text-[#111318]'
+                    : 'cursor-not-allowed text-[#aeb4c2]'
               }`}
             >
               <span className="flex items-center gap-2.5">
-                <Layers className="h-3.5 w-3.5" />
+                <Layers className="h-3.5 w-3.5 text-[#5e6473]" />
                 <span>官方选题</span>
               </span>
-              {insight && <span className="font-mono text-[10px] text-[#94A3B8]">{insight.angles.length}</span>}
+              {insight && <span className="text-xs text-[#7d8394] tabular-nums">{insight.angles.length}</span>}
             </button>
 
             <button
               type="button"
               disabled={!assets}
               onClick={() => assets && setStep(3)}
-              className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs transition ${
+              className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-[13.5px] transition ${
                 step === 3
-                  ? 'bg-black/[0.055] font-semibold text-[#0A0A0C]'
+                  ? 'bg-[#eaecef] font-medium text-[#111318]'
                   : assets
-                    ? 'text-[#64748B] hover:bg-black/[0.03] hover:text-[#0A0A0C]'
-                    : 'cursor-not-allowed text-[#CBD5E1]'
+                    ? 'text-[#414654] hover:bg-[#eaecef]/60 hover:text-[#111318]'
+                    : 'cursor-not-allowed text-[#aeb4c2]'
               }`}
             >
               <span className="flex items-center gap-2.5">
-                <FileText className="h-3.5 w-3.5" />
+                <FileText className="h-3.5 w-3.5 text-[#5e6473]" />
                 <span>发布预览</span>
               </span>
-              {assets && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />}
+              {assets && <span className="h-1.5 w-1.5 rounded-full bg-[#111318]" />}
             </button>
           </nav>
 
-          {/* 极简当前品牌铭牌 */}
-          <div className="mt-7 px-2">
-            <div className="mb-2 font-mono text-[10px] tracking-wider text-[#94A3B8]">BRAND</div>
-            <div className="rounded-lg border border-black/[0.06] bg-[#F8F9FB] px-2.5 py-2">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#0A0A0C]">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                <span className="truncate">{input.productName || '未命名'}</span>
+          {/* 当前品牌卡片 */}
+          <div className="mt-7 px-1">
+            <div className="mb-2 px-1.5 text-[11px] tracking-wider text-[#7d8394]">当前品牌</div>
+            <div className="rounded-lg border border-[#e4e6ec] bg-white px-3 py-2.5">
+              <div className="flex items-center gap-2 text-[13px] font-medium text-[#111318]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#0d7654]" />
+                <span className="truncate">{input.productName || '未命名品牌'}</span>
               </div>
-              <div className="mt-0.5 truncate font-mono text-[10px] text-[#64748B]">{displayHost}</div>
+              <div className="mt-0.5 truncate text-[12px] text-[#5e6473]">{displayHost}</div>
             </div>
           </div>
         </div>
 
-        <div className="space-y-1 border-t border-black/[0.06] pt-3">
+        <div className="space-y-0.5 border-t border-[#e4e6ec] pt-3">
           <a
             href="/course.html"
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[11px] text-[#64748B] transition hover:bg-black/[0.03] hover:text-[#0A0A0C]"
+            className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[12.5px] text-[#5e6473] transition hover:bg-[#eaecef]/60 hover:text-[#111318]"
           >
             <BookOpen className="h-3.5 w-3.5" />
             <span>实战课程</span>
@@ -380,28 +380,28 @@ export function App() {
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
-            className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-[11px] text-[#64748B] transition hover:bg-black/[0.03] hover:text-[#0A0A0C]"
+            className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-[12.5px] text-[#5e6473] transition hover:bg-[#eaecef]/60 hover:text-[#111318]"
           >
             <span className="flex items-center gap-2">
               <Settings className="h-3.5 w-3.5" />
               <span>{usingRealApi ? 'Gemini API' : '演示模式'}</span>
             </span>
-            <span className="font-mono text-[10px]">¥{sessionCostRmb.toFixed(2)}</span>
+            <span className="text-[11px] text-[#7d8394] tabular-nums">¥{sessionCostRmb.toFixed(2)}</span>
           </button>
         </div>
       </aside>
 
       {/* 右侧极简画布主区 */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* 隐形级极轻顶部条 */}
+        {/* 隐形级极轻顶部条（全部统一冷灰墨黑，零蓝字） */}
         <header className="sticky top-0 z-30 flex h-12 items-center justify-between px-5 sm:px-8">
-          <div className="flex items-center gap-2">
-            <div className="flex h-6 w-6 items-center justify-center rounded-md bg-[#0A0A0C] text-[11px] font-black text-white lg:hidden">
-              F
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-6 w-6 items-center justify-center rounded-md bg-[#111318] text-xs font-semibold text-white lg:hidden">
+              推
             </div>
-            <span className="font-mono text-[11px] text-[#64748B]">{todayText}</span>
+            <span className="text-[12.5px] text-[#5e6473] tabular-nums">{todayText}</span>
             {input.realWorldEvent && (
-              <span className="rounded-full bg-white/90 px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#2563EB] shadow-2xs ring-1 ring-black/[0.06]">
+              <span className="rounded-full border border-[#e4e6ec] bg-white px-2.5 py-0.5 text-[12px] text-[#414654] tabular-nums">
                 {input.realWorldEvent.shortLabel} · {input.realWorldEvent.timingBadge}
               </span>
             )}
@@ -409,7 +409,7 @@ export function App() {
 
           <div className="flex items-center gap-2">
             {/* 极简圆点步骤指示器 */}
-            <div className="hidden items-center gap-1.5 rounded-full bg-white/80 px-3 py-1 ring-1 ring-black/[0.06] sm:flex">
+            <div className="hidden items-center gap-1.5 rounded-full border border-[#e4e6ec] bg-white px-3 py-1.5 sm:flex">
               {[1, 2, 3].map((n) => {
                 const enabled = n === 1 || (n === 2 && Boolean(insight)) || (n === 3 && Boolean(assets));
                 return (
@@ -420,12 +420,12 @@ export function App() {
                     onClick={() => enabled && setStep(n as 1 | 2 | 3)}
                     className={`h-1.5 rounded-full transition-all ${
                       step === n
-                        ? 'w-5 bg-[#0A0A0C]'
+                        ? 'w-5 bg-[#111318]'
                         : enabled
-                          ? 'w-1.5 bg-[#94A3B8] hover:bg-[#0A0A0C]'
-                          : 'w-1.5 bg-[#E2E8F0]'
+                          ? 'w-1.5 bg-[#9ca3b5] hover:bg-[#111318]'
+                          : 'w-1.5 bg-[#e4e6ec]'
                     }`}
-                    title={`Step ${n}`}
+                    title={`第 ${n} 步`}
                   />
                 );
               })}
@@ -434,9 +434,9 @@ export function App() {
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-xs font-medium text-[#334155] shadow-2xs ring-1 ring-black/[0.07] transition hover:text-[#0A0A0C]"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#bfc5d2] bg-white px-3 py-1 text-[12.5px] font-medium text-[#111318] transition hover:bg-[#f4f5f7]"
             >
-              <Settings className="h-3.5 w-3.5" />
+              <Settings className="h-3.5 w-3.5 text-[#5e6473]" />
               <span className="hidden sm:inline">{usingRealApi ? 'API 已连接' : '演示模式'}</span>
             </button>
           </div>

@@ -88,28 +88,28 @@ export const StepAngles: React.FC<StepAnglesProps> = ({
 
   return (
     <div className="mx-auto w-full max-w-[920px] pt-4 pb-28">
-      {/* 极简页眉：返回 + 一句话核心洞察 */}
+      {/* 极简页眉：返回 + 一句话核心洞察（统一衬线大标题 + 零蓝字） */}
       <div className="mb-7 flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-2xl">
-          <div className="flex items-center gap-2 text-xs text-[#64748B]">
+          <div className="flex items-center gap-2 text-[13px] text-[#5e6473]">
             <button
               type="button"
               onClick={onBack}
-              className="inline-flex items-center gap-1 font-medium text-[#475569] transition hover:text-[#0A0A0C]"
+              className="inline-flex items-center gap-1 font-medium text-[#414654] transition hover:text-[#111318]"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               返回
             </button>
-            <span>/</span>
+            <span className="text-[#bfc5d2]">/</span>
             <span>选择 1～3 个官方选题</span>
             {realWorldEvent && (
               <>
-                <span>·</span>
-                <span className="font-mono text-[#2563EB]">{realWorldEvent.shortLabel}</span>
+                <span className="text-[#bfc5d2]">·</span>
+                <span className="font-medium text-[#111318]">{realWorldEvent.shortLabel}</span>
               </>
             )}
           </div>
-          <h2 className="mt-2.5 text-xl font-bold tracking-tight text-[#0A0A0C] sm:text-2xl">
+          <h2 className="font-display mt-2.5 text-[24px] font-medium leading-[1.35] text-[#111318]">
             {insight.productSummary}
           </h2>
         </div>
@@ -117,7 +117,7 @@ export const StepAngles: React.FC<StepAnglesProps> = ({
         <button
           type="button"
           onClick={() => setAddingCustom((v) => !v)}
-          className="inline-flex items-center gap-1 rounded-full bg-white px-3.5 py-1.5 text-xs font-medium text-[#334155] shadow-2xs ring-1 ring-black/[0.08] transition hover:text-[#0A0A0C]"
+          className="inline-flex items-center gap-1 rounded-full border border-[#e4e6ec] bg-white px-3.5 py-1.5 text-[12.5px] font-medium text-[#414654] transition hover:border-[#bfc5d2] hover:text-[#111318]"
         >
           <Plus className="h-3.5 w-3.5" />
           自拟选题
@@ -151,65 +151,65 @@ export const StepAngles: React.FC<StepAnglesProps> = ({
           const isSelected = Boolean(angle.selected);
           const isEditing = editingId === angle.id;
           return (
-            <div
-              key={angle.id}
-              onClick={() => !isEditing && toggleSelect(angle.id)}
-              className={`group relative flex cursor-pointer flex-col justify-between rounded-2xl bg-white p-5 transition-all duration-150 ${
-                isSelected
-                  ? 'shadow-md ring-[1.5px] ring-[#0A0A0C]'
-                  : 'shadow-2xs ring-1 ring-black/[0.07] hover:-translate-y-0.5 hover:shadow-sm'
-              }`}
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-[11px] text-[#94A3B8]">0{idx + 1}</span>
-                    <span className="rounded-full bg-[#F1F5F9] px-2.5 py-0.5 text-[11px] font-medium text-[#334155]">
-                      {angle.category}
-                    </span>
-                  </div>
+              <div
+                key={angle.id}
+                onClick={() => !isEditing && toggleSelect(angle.id)}
+                className={`group relative flex cursor-pointer flex-col justify-between rounded-2xl bg-white p-5 transition-all duration-150 ${
+                  isSelected
+                    ? 'border border-[#111318] shadow-sm'
+                    : 'border border-[#e4e6ec] hover:border-[#bfc5d2]'
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[12px] text-[#7d8394] tabular-nums">0{idx + 1}</span>
+                      <span className="rounded-full bg-[#f3f5f8] px-2.5 py-0.5 text-[12px] text-[#414654]">
+                        {angle.category}
+                      </span>
+                    </div>
 
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setEditingId(isEditing ? null : angle.id);
-                      }}
-                      className="rounded-md p-1 text-[#94A3B8] opacity-0 transition group-hover:opacity-100 hover:bg-black/[0.04] hover:text-[#0A0A0C]"
-                      title="微调标题"
-                    >
-                      <Edit3 className="h-3.5 w-3.5" />
-                    </button>
-                    <div
-                      className={`flex h-5 w-5 items-center justify-center rounded-full transition ${
-                        isSelected
-                          ? 'bg-[#0A0A0C] text-white'
-                          : 'ring-1 ring-black/15 group-hover:ring-black/35'
-                      }`}
-                    >
-                      {isSelected && <Check className="h-3 w-3" />}
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditingId(isEditing ? null : angle.id);
+                        }}
+                        className="rounded-md p-1 text-[#7d8394] opacity-0 transition group-hover:opacity-100 hover:bg-[#f4f5f7] hover:text-[#111318]"
+                        title="微调标题"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                      </button>
+                      <div
+                        className={`flex h-5 w-5 items-center justify-center rounded-full transition ${
+                          isSelected
+                            ? 'bg-[#111318] text-white'
+                            : 'border border-[#bfc5d2] group-hover:border-[#111318]'
+                        }`}
+                      >
+                        {isSelected && <Check className="h-3 w-3" />}
+                      </div>
                     </div>
                   </div>
+
+                  {isEditing ? (
+                    <input
+                      type="text"
+                      value={angle.hookTitle}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={(e) => updateHookTitle(angle.id, e.target.value)}
+                      onKeyDown={(e) => e.key === 'Enter' && setEditingId(null)}
+                      className="mt-3 w-full rounded-lg border border-[#111318] px-2.5 py-1.5 text-[15px] font-medium text-[#111318] focus:outline-none"
+                      autoFocus
+                    />
+                  ) : (
+                    <h3 className="mt-3 text-[15px] font-medium leading-[1.45] text-[#111318]">{angle.hookTitle}</h3>
+                  )}
                 </div>
 
-                {isEditing ? (
-                  <input
-                    type="text"
-                    value={angle.hookTitle}
-                    onClick={(e) => e.stopPropagation()}
-                    onChange={(e) => updateHookTitle(angle.id, e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && setEditingId(null)}
-                    className="mt-3 w-full rounded-lg border border-[#0A0A0C] px-2.5 py-1.5 text-sm font-bold text-[#0A0A0C] focus:outline-none"
-                    autoFocus
-                  />
-                ) : (
-                  <h3 className="mt-3 text-[15px] font-bold leading-snug text-[#0A0A0C]">{angle.hookTitle}</h3>
-                )}
+                <p className="mt-3 line-clamp-2 text-[13px] leading-relaxed text-[#5e6473]">{angle.productSupport}</p>
               </div>
-
-              <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-[#64748B]">{angle.productSupport}</p>
-            </div>
           );
         })}
       </div>

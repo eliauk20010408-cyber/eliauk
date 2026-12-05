@@ -239,57 +239,57 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
       {activeTab === 'website' && article && (
         <div className="command-box mx-auto max-w-[820px] overflow-hidden rounded-2xl">
           {/* 模拟极简品牌官网浏览器顶栏 */}
-          <div className="flex items-center justify-between border-b border-black/[0.06] bg-[#FAFAFB] px-4 py-2.5">
+          <div className="flex items-center justify-between border-b border-[#e4e6ec] bg-[#f4f5f7] px-4 py-2.5">
             <div className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#E2E8F0]" />
-              <span className="h-2.5 w-2.5 rounded-full bg-[#E2E8F0]" />
-              <span className="h-2.5 w-2.5 rounded-full bg-[#E2E8F0]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#d5d8e0]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#d5d8e0]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#d5d8e0]" />
             </div>
-            <div className="rounded-md bg-white px-3 py-0.5 font-mono text-[11px] text-[#64748B] ring-1 ring-black/[0.06]">
+            <div className="rounded-md border border-[#e4e6ec] bg-white px-3 py-0.5 text-[12px] text-[#5e6473]">
               https://{displayHost}/news
             </div>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => copyText('art-md', buildArticleMarkdown())}
-                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-[#475569] transition hover:bg-black/[0.05] hover:text-[#0A0A0C]"
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12px] font-medium text-[#414654] transition hover:bg-[#eaecef] hover:text-[#111318]"
               >
-                {copiedKey === 'art-md' ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
+                {copiedKey === 'art-md' ? <Check className="h-3 w-3 text-[#0d7654]" /> : <Copy className="h-3 w-3" />}
                 {copiedKey === 'art-md' ? '已复制' : '复制'}
               </button>
               <button
                 type="button"
                 onClick={handleExportArticleMd}
-                className="inline-flex items-center gap-1 rounded-md bg-[#0A0A0C] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#1E293B]"
+                className="inline-flex items-center gap-1 rounded-md bg-[#111318] px-2.5 py-1 text-[12px] font-medium text-white transition hover:bg-[#2a2e38]"
               >
                 <Download className="h-3 w-3" />
-                .md
+                导出
               </button>
             </div>
           </div>
 
-          {/* 精装文章排版画布 */}
+          {/* 精装文章排版画布（统一 igaoda.cn 衬线大标题 + 零蓝字） */}
           <article className="px-7 py-9 sm:px-14 sm:py-12">
-            <div className="font-mono text-[11px] tracking-wide text-[#2563EB]">{article.kicker}</div>
-            <h1 className="mt-3 text-2xl font-bold leading-snug tracking-tight text-[#0A0A0C] sm:text-[28px]">
+            <div className="text-[12.5px] font-medium text-[#5e6473]">{article.kicker}</div>
+            <h1 className="font-display mt-3 text-[26px] font-medium leading-[1.35] text-[#111318] sm:text-[30px]">
               {article.title}
             </h1>
-            <p className="mt-4 text-sm leading-relaxed text-[#64748B]">{article.subtitle}</p>
+            <p className="mt-4 text-[14.5px] leading-[1.7] text-[#5e6473]">{article.subtitle}</p>
 
-            <div className="my-7 h-px bg-black/[0.07]" />
+            <div className="my-7 h-px bg-[#e4e6ec]" />
 
             <div className="space-y-6">
               {article.sections.map((sec, idx) => (
                 <section key={idx}>
-                  <h2 className="text-[15px] font-bold text-[#0A0A0C]">{sec.heading}</h2>
-                  <p className="mt-2 text-[14px] leading-[1.9] text-[#334155]">{sec.content}</p>
+                  <h2 className="text-[16px] font-medium text-[#111318]">{sec.heading}</h2>
+                  <p className="mt-2 text-[14.5px] leading-[1.85] text-[#414654]">{sec.content}</p>
                 </section>
               ))}
             </div>
 
-            <div className="mt-9 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F8FAFC] px-5 py-4 ring-1 ring-black/[0.06]">
-              <span className="text-xs leading-relaxed text-[#334155]">{article.closingCta}</span>
-              <span className="font-mono text-[11px] font-semibold text-[#0A0A0C]">{displayHost}</span>
+            <div className="mt-9 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e4e6ec] bg-[#f8f9fb] px-5 py-4">
+              <span className="text-[13px] leading-relaxed text-[#414654]">{article.closingCta}</span>
+              <span className="text-[12.5px] font-medium text-[#111318]">{displayHost}</span>
             </div>
           </article>
         </div>
@@ -313,23 +313,23 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
               >
                 <div>
                   <div
-                    className="flex items-center justify-between border-b pb-3 text-[10px]"
+                    className="flex items-center justify-between border-b pb-3 text-[11px]"
                     style={{ borderColor: activePalette.border }}
                   >
-                    <span className="font-semibold tracking-wide">{productName || 'OFFICIAL'}</span>
-                    <span className="font-mono" style={{ color: activePalette.textMuted }}>
+                    <span className="font-medium tracking-wide">{productName || 'OFFICIAL'}</span>
+                    <span className="tabular-nums" style={{ color: activePalette.textMuted }}>
                       {eventBadge ? `${eventBadge} · ` : ''}0{activeSlideIdx + 1}/0{xhs.slides.length}
                     </span>
                   </div>
 
                   <div
-                    className="mt-5 font-mono text-[10px] font-semibold uppercase tracking-widest"
+                    className="mt-5 text-[11px] font-medium tracking-wide"
                     style={{ color: activePalette.accent }}
                   >
                     {currentSlide.kicker}
                   </div>
-                  <h4 className="mt-2 text-xl font-bold leading-snug tracking-tight">{currentSlide.headline}</h4>
-                  <p className="mt-2 text-xs leading-relaxed" style={{ color: activePalette.textSecondary }}>
+                  <h4 className="font-display mt-2 text-[22px] font-medium leading-[1.32]">{currentSlide.headline}</h4>
+                  <p className="mt-2 text-[12.5px] leading-relaxed" style={{ color: activePalette.textSecondary }}>
                     {currentSlide.subline}
                   </p>
 
@@ -346,10 +346,10 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
                     {currentSlide.bullets.slice(0, 3).map((b, i) => (
                       <div
                         key={i}
-                        className="flex items-start gap-2.5 rounded-lg border px-3 py-2 text-[11px] leading-relaxed"
+                        className="flex items-start gap-2.5 rounded-lg border px-3 py-2 text-[12px] leading-relaxed"
                         style={{ backgroundColor: activePalette.surface, borderColor: activePalette.border }}
                       >
-                        <span className="font-mono font-bold" style={{ color: activePalette.accent }}>
+                        <span className="font-medium tabular-nums" style={{ color: activePalette.accent }}>
                           0{i + 1}
                         </span>
                         <span>{b}</span>
@@ -359,11 +359,11 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
                 </div>
 
                 <div
-                  className="flex items-center justify-between border-t pt-3 text-[10px]"
+                  className="flex items-center justify-between border-t pt-3 text-[11px]"
                   style={{ borderColor: activePalette.border, color: activePalette.textMuted }}
                 >
                   <span>{currentSlide.footerNote}</span>
-                  <span className="font-mono">{displayHost}</span>
+                  <span>{displayHost}</span>
                 </div>
               </div>
             )}
@@ -518,11 +518,11 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
 
             <div className="studio-surface rounded-2xl p-6 lg:col-span-5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#0A0A0C]">官方置顶说明</span>
+                <span className="text-[13px] font-medium text-[#111318]">官方置顶说明</span>
                 <button
                   type="button"
                   onClick={() => copyText('dy-pin', dy.pinnedComment)}
-                  className="text-[11px] font-medium text-[#2563EB] hover:underline"
+                  className="text-[12px] font-medium text-[#414654] hover:text-[#111318] hover:underline"
                 >
                   {copiedKey === 'dy-pin' ? '已复制' : '复制'}
                 </button>
@@ -543,16 +543,16 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
             {dy.scenes.map((s) => (
               <div key={s.sceneNo} className="studio-surface flex flex-col justify-between rounded-2xl p-4">
                 <div>
-                  <div className="flex items-center justify-between font-mono text-[11px]">
-                    <span className="font-bold text-[#0A0A0C]">0{s.sceneNo}</span>
-                    <span className="text-[#94A3B8]">{s.timeRange}</span>
+                  <div className="flex items-center justify-between text-[12px] tabular-nums">
+                    <span className="font-medium text-[#111318]">0{s.sceneNo}</span>
+                    <span className="text-[#7d8394]">{s.timeRange}</span>
                   </div>
-                  <div className="mt-3 rounded-lg bg-[#0A0A0C] px-2.5 py-1.5 text-center text-xs font-semibold text-white">
+                  <div className="mt-3 rounded-lg bg-[#f3f5f8] px-2.5 py-1.5 text-center text-[12px] font-medium text-[#111318]">
                     {s.onScreenText}
                   </div>
-                  <p className="mt-3 text-xs font-medium leading-relaxed text-[#0A0A0C]">{s.voiceover}</p>
+                  <p className="mt-3 text-[12.5px] leading-relaxed text-[#111318]">{s.voiceover}</p>
                 </div>
-                <p className="mt-3 border-t border-black/[0.06] pt-2.5 text-[11px] leading-relaxed text-[#64748B]">
+                <p className="mt-3 border-t border-[#e4e6ec] pt-2.5 text-[11.5px] leading-relaxed text-[#5e6473]">
                   {s.visual}
                 </p>
               </div>

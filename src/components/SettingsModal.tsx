@@ -87,7 +87,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 href="https://aistudio.google.com/apikey"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#1D4ED8] hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#414654] hover:text-[#111318] hover:underline"
               >
                 前往 Google AI Studio 获取 <ExternalLink className="h-3 w-3" />
               </a>

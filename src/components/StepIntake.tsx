@@ -141,24 +141,24 @@ export const StepIntake: React.FC<StepIntakeProps> = ({
 
   return (
     <div className="mx-auto flex w-full max-w-[740px] flex-1 flex-col justify-center py-8 sm:py-14">
-      {/* 极简标题区（大呼吸感，只有 1 句核心标语） */}
+      {/* 极简标题区（借鉴 igaoda.cn：衬线大标题 + 零蓝字 + 克制留白） */}
       <div className="mb-8 text-center">
-        <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-[11px] font-medium text-[#475569] shadow-2xs ring-1 ring-black/[0.06]">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#2563EB]" />
+        <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#e4e6ec] bg-white px-3 py-1 text-[12px] text-[#5e6473]">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#111318]" />
           <span>品牌官方节点宣发</span>
-          <span className="text-[#CBD5E1]">|</span>
-          <span className="font-mono text-[#0A0A0C]">{todayText}</span>
+          <span className="text-[#d5d8e0]">|</span>
+          <span className="text-[#111318] tabular-nums">{todayText}</span>
         </div>
-        <h1 className="text-3xl font-bold tracking-tight text-[#0A0A0C] sm:text-[36px]">
+        <h1 className="font-display text-[32px] font-medium leading-[1.28] text-[#111318] sm:text-[36px]">
           踩准现实节点，以官方身份发声
         </h1>
       </div>
 
       {/* 唯一视觉中心：Command Box 聚焦工作盒 */}
-      <div className="command-box rounded-2xl transition-shadow duration-200">
+      <div className="command-box rounded-2xl">
         {/* 顶部官网快捷同步条 */}
-        <div className="flex items-center gap-2 border-b border-black/[0.06] px-4 py-3">
-          <Globe className="h-4 w-4 shrink-0 text-[#94A3B8]" />
+        <div className="flex items-center gap-2.5 border-b border-[#e4e6ec] px-4 py-3">
+          <Globe className="h-4 w-4 shrink-0 text-[#7d8394]" />
           <input
             type="text"
             value={value.websiteUrl || ''}
@@ -173,23 +173,23 @@ export const StepIntake: React.FC<StepIntakeProps> = ({
               }
             }}
             placeholder="输入产品官网（如 igaoda.cn）"
-            className="min-w-0 flex-1 bg-transparent text-sm text-[#0A0A0C] placeholder:text-[#94A3B8] focus:outline-none"
+            className="min-w-0 flex-1 bg-transparent text-[14px] text-[#111318] placeholder:text-[#7d8394] focus:outline-none"
           />
           {fetchedHash && (
-            <span className="hidden font-mono text-[11px] text-emerald-600 sm:inline">已同步 #{fetchedHash.slice(0, 6)}</span>
+            <span className="hidden text-[12px] text-[#0d7654] tabular-nums sm:inline">已同步 #{fetchedHash.slice(0, 6)}</span>
           )}
           <button
             type="button"
             disabled={fetchingUrl || !(value.websiteUrl || '').trim()}
             onClick={handleFetchWebsite}
-            className="shrink-0 rounded-lg bg-[#F1F5F9] px-3 py-1.5 text-xs font-semibold text-[#0F172A] transition hover:bg-[#E2E8F0] disabled:opacity-40"
+            className="shrink-0 rounded-lg border border-[#e4e6ec] bg-[#f4f5f7] px-3 py-1.5 text-[12.5px] font-medium text-[#111318] transition hover:bg-[#eaecef] disabled:opacity-40"
           >
             {fetchingUrl ? '同步中…' : '抓取官网'}
           </button>
         </div>
 
         {fetchError && (
-          <div className="flex items-center gap-2 border-b border-red-100 bg-red-50/70 px-4 py-2 text-xs text-red-600">
+          <div className="flex items-center gap-2 border-b border-red-100 bg-red-50/70 px-4 py-2 text-xs text-[#c92a3e]">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
             <span>{fetchError}</span>
           </div>
@@ -202,7 +202,7 @@ export const StepIntake: React.FC<StepIntakeProps> = ({
             value={value.productDescription}
             onChange={(e) => onChange({ ...value, productDescription: e.target.value })}
             placeholder="输入产品核心事实，或点击上方「抓取官网」自动填充…"
-            className="w-full resize-none bg-transparent text-[14px] leading-relaxed text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none"
+            className="w-full resize-none bg-transparent text-[14px] leading-[1.7] text-[#111318] placeholder:text-[#7d8394] focus:outline-none"
           />
 
           {/* 已上传素材极简缩略图 */}
@@ -229,15 +229,15 @@ export const StepIntake: React.FC<StepIntakeProps> = ({
           )}
         </div>
 
-        {/* 极简一行现实事件胶囊 */}
-        <div className="flex flex-wrap items-center gap-1.5 border-t border-black/[0.05] px-4 py-2.5">
-          <span className="mr-1 text-[11px] font-medium text-[#94A3B8]">节点</span>
+        {/* 极简一行现实事件胶囊（统一 UI 字体，全部冷灰墨黑，彻底去除蓝色跳字） */}
+        <div className="flex flex-wrap items-center gap-1.5 border-t border-[#e4e6ec] px-4 py-2.5">
+          <span className="mr-1 text-[12px] text-[#7d8394]">节点</span>
 
           {value.realWorldEvent?.isCustom && (
             <button
               type="button"
               onClick={() => onChange({ ...value, realWorldEvent: null })}
-              className="inline-flex items-center gap-1 rounded-full bg-[#0A0A0C] px-2.5 py-1 text-[11px] font-medium text-white"
+              className="inline-flex items-center gap-1 rounded-full bg-[#111318] px-2.5 py-1 text-[12px] font-medium text-white"
             >
               <span>{value.realWorldEvent.shortLabel}</span>
               <X className="h-3 w-3 opacity-70" />
@@ -251,18 +251,18 @@ export const StepIntake: React.FC<StepIntakeProps> = ({
                 key={ev.id}
                 type="button"
                 onClick={() => onChange({ ...value, realWorldEvent: active ? null : ev })}
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] transition ${
                   active
-                    ? 'bg-[#0A0A0C] text-white'
-                    : 'bg-[#F1F5F9]/80 text-[#475569] hover:bg-[#E2E8F0] hover:text-[#0F172A]'
+                    ? 'bg-[#111318] font-medium text-white'
+                    : 'border border-[#e4e6ec] bg-[#f3f5f8] text-[#414654] hover:border-[#bfc5d2] hover:text-[#111318]'
                 }`}
               >
                 <span>{ev.shortLabel}</span>
                 {typeof ev.daysUntil === 'number' && ev.daysUntil >= 0 && ev.daysUntil <= 45 && (
                   <span
-                    className={`font-mono text-[10px] ${active ? 'text-[#93C5FD]' : 'text-[#2563EB]'}`}
+                    className={`text-[11px] tabular-nums ${active ? 'text-white/75' : 'text-[#7d8394]'}`}
                   >
-                    T-{ev.daysUntil}
+                    剩{ev.daysUntil}天
                   </span>
                 )}
               </button>
@@ -272,7 +272,7 @@ export const StepIntake: React.FC<StepIntakeProps> = ({
           <button
             type="button"
             onClick={() => setAddingEvent((v) => !v)}
-            className="inline-flex items-center gap-0.5 rounded-full border border-dashed border-[#CBD5E1] px-2.5 py-1 text-[11px] font-medium text-[#64748B] transition hover:border-[#0A0A0C] hover:text-[#0A0A0C]"
+            className="inline-flex items-center gap-0.5 rounded-full border border-dashed border-[#bfc5d2] px-2.5 py-1 text-[12px] text-[#5e6473] transition hover:border-[#111318] hover:text-[#111318]"
           >
             <Plus className="h-3 w-3" />
             <span>自定义</span>
@@ -347,13 +347,13 @@ export const StepIntake: React.FC<StepIntakeProps> = ({
           </div>
         )}
 
-        {/* 底部操作栏（图标按钮 + 唯一墨黑行动按钮） */}
-        <div className="flex items-center justify-between border-t border-black/[0.05] px-3.5 py-2.5">
+        {/* 底部操作栏（统一 igaoda.cn 托盘质感 #f4f5f7 + 墨黑主按钮） */}
+        <div className="flex items-center justify-between rounded-b-2xl border-t border-[#e4e6ec] bg-[#f8f9fb] px-3.5 py-2.5">
           <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-[#64748B] transition hover:bg-black/[0.04] hover:text-[#0A0A0C]"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12.5px] text-[#5e6473] transition hover:bg-[#eaecef] hover:text-[#111318]"
               title="上传产品实拍或界面截图"
             >
               <ImagePlus className="h-3.5 w-3.5" />
@@ -373,10 +373,10 @@ export const StepIntake: React.FC<StepIntakeProps> = ({
             <button
               type="button"
               onClick={() => setShowAdvanced((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs transition ${
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12.5px] transition ${
                 showAdvanced
-                  ? 'bg-black/[0.06] font-medium text-[#0A0A0C]'
-                  : 'text-[#64748B] hover:bg-black/[0.04] hover:text-[#0A0A0C]'
+                  ? 'bg-[#eaecef] font-medium text-[#111318]'
+                  : 'text-[#5e6473] hover:bg-[#eaecef] hover:text-[#111318]'
               }`}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -388,7 +388,7 @@ export const StepIntake: React.FC<StepIntakeProps> = ({
             type="button"
             disabled={!canSubmit}
             onClick={onAnalyze}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0A0A0C] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#1E293B] disabled:cursor-not-allowed disabled:opacity-35"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#111318] px-4 py-2 text-[13.5px] font-medium text-white transition hover:bg-[#2a2e38] disabled:cursor-not-allowed disabled:opacity-35"
           >
             {loading ? (
               <>
@@ -405,8 +405,8 @@ export const StepIntake: React.FC<StepIntakeProps> = ({
         </div>
       </div>
 
-      {/* 下方一行极轻示例切换（彻底替代右侧卡片墙） */}
-      <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-xs text-[#64748B]">
+      {/* 下方一行极轻示例切换 */}
+      <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-[13px] text-[#5e6473]">
         <span>示例</span>
         {SAMPLE_PRODUCTS.map((s, idx) => {
           const isCurrent = value.productName === s.input.productName;
@@ -415,10 +415,10 @@ export const StepIntake: React.FC<StepIntakeProps> = ({
               key={s.id}
               type="button"
               onClick={() => applySample(idx)}
-              className={`rounded-full px-3 py-1 text-xs transition ${
+              className={`rounded-full px-3 py-1 text-[13px] transition ${
                 isCurrent
-                  ? 'bg-white font-semibold text-[#0A0A0C] shadow-2xs ring-1 ring-black/[0.09]'
-                  : 'hover:bg-white/70 hover:text-[#0A0A0C]'
+                  ? 'border border-[#e4e6ec] bg-white font-medium text-[#111318]'
+                  : 'hover:bg-white hover:text-[#111318]'
               }`}
             >
               {s.input.productName}
